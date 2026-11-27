@@ -10,6 +10,7 @@ import React, { useEffect, useRef } from 'react';
 import { X, ExternalLink, GitFork, ShieldCheck, Info } from 'lucide-react';
 import { TechIcon } from '../TechIcon';
 import { TechnologyDetailDrawerProps } from './types';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 export const TechnologyDetailDrawer: React.FC<TechnologyDetailDrawerProps> = ({
   node,
@@ -19,24 +20,20 @@ export const TechnologyDetailDrawer: React.FC<TechnologyDetailDrawerProps> = ({
 }) => {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Close on Escape key press & restore focus on unmount
+  // Centralized overlay stack Escape handler for TechnologyDetailDrawer
+  useEscapeKey(() => {
+    onClose();
+  });
+
+  // Focus management
   useEffect(() => {
     const previousActiveElement = document.activeElement as HTMLElement | null;
     closeButtonRef.current?.focus();
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       previousActiveElement?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   // Find incoming & outgoing edges for this node
   const outgoingHardDeps = graph.edges.filter(

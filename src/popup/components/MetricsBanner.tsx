@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { HelpCircle, X, ShieldCheck, GitFork, Info } from 'lucide-react';
 import { ScanResult } from '../../engine/types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface MetricsBannerProps {
   stats: ScanResult['stats'];
@@ -11,17 +12,13 @@ export const MetricsBanner: React.FC<MetricsBannerProps> = ({ stats, inferredCou
   const [showGuide, setShowGuide] = useState<boolean>(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
+  useEscapeKey(() => {
+    setShowGuide(false);
+  }, showGuide);
+
   useEffect(() => {
     if (showGuide) {
       closeBtnRef.current?.focus();
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          setShowGuide(false);
-        }
-      };
-      window.addEventListener('keydown', handleKeyDown);
-      return () => window.removeEventListener('keydown', handleKeyDown);
     }
   }, [showGuide]);
 
