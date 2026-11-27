@@ -1,8 +1,17 @@
 /**
  * SiteStack Expansion v1 — Website Stack Report Generator
+ * Location: packages/reports/src/generators/stack-report.ts
  *
  * Compiles a ScanSnapshot into an executive, publication-ready
  * Technology Stack Report conforming to ReportModel Schema v3.0.0.
+ *
+ * STRICT INVARIANTS:
+ * 1. 100% self-contained HTML: zero external scripts, fonts, images, or CDN dependencies.
+ * 2. Complete transparency: clearly distinguishes direct from inferred detections.
+ * 3. Never implies missing version strings mean software is outdated.
+ * 4. Never introduces subjective security, risk, or modernization scores.
+ * 5. Explicitly notes non-exhaustive, client-signal scope.
+ * 6. Never mutates input scan records.
  */
 
 import {
@@ -20,8 +29,18 @@ export interface GenerateStackReportOptions {
   redaction?: Partial<ReportRedactionConfig>;
 }
 
+export function escapeHtml(str?: string | null): string {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 /**
- * Builds a ReportModel and HTML presentation for a website stack audit.
+ * Builds a ReportModel and publication-ready HTML presentation for a website technology stack audit.
  */
 export function generateStackReport(
   rawSnapshot: ScanSnapshot,
@@ -35,9 +54,11 @@ export function generateStackReport(
   const snapshot = redactSnapshot(rawSnapshot, redactionConfig);
   const now = Date.now();
   const reportId = `rep_stack_${snapshot.target.domain.replace(/[^a-z0-9]/g, '_')}_${now}`;
-  const title = options.title || `Technology Stack Report — ${snapshot.target.displayName || snapshot.target.domain}`;
+  const title =
+    options.title ||
+    `Technology Stack Report — ${snapshot.target.displayName || snapshot.target.domain}`;
 
-  // Categorize technologies
+  // Categorize technologies deterministically
   const categoriesMap = new Map<string, typeof snapshot.technologies>();
   for (const tech of snapshot.technologies) {
     const list = categoriesMap.get(tech.category) || [];
@@ -55,6 +76,12 @@ export function generateStackReport(
       id: 'sec_technologies',
       title: 'Technology Inventory',
       summary: `Categorized across ${categoriesMap.size} distinct functional layers.`,
+    },
+    {
+      id: 'sec_methodology',
+      title: 'Methodology & Transparency',
+      summary:
+        'Client-accessible browser signal evaluation standards, version disclosures, and non-exhaustive scope boundaries.',
     },
   ];
 
@@ -76,7 +103,7 @@ export function generateStackReport(
 }
 
 /**
- * Renders publication-ready HTML with responsive layout and PDF print styles.
+ * Renders an executive, self-contained HTML document with zero external dependencies.
  */
 export function renderStackReportHtml(report: ReportModel): string {
   const snapshot = report.snapshot!;
@@ -90,69 +117,112 @@ export function renderStackReportHtml(report: ReportModel): string {
     categoriesMap.set(tech.category, list);
   }
 
-  let categoriesHtml = '';
-  for (const [category, techs] of Array.from(categoriesMap.entries()).sort()) {
-    const techCards = techs.map((t) => {
-      const tierBadge =
-        t.confidenceTier === 'high'
-          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-          : t.confidenceTier === 'medium'
-          ? 'bg-amber-100 text-amber-800 border-amber-200'
-          : 'bg-slate-100 text-slate-700 border-slate-200';
+  // Category breakdown list
+  const categoryBreakdown = Array.from(categoriesMap.entries())
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(
+      ([cat, items]) =>
+        `<span class="cat-pill">${escapeHtml(cat)}: <strong>${items.length}</strong></span>`
+    )
+    .join(' ');
 
-      const evidenceItems = t.evidence
-        .map(
-          (ev) => `
-            <div class="text-xs text-slate-600 bg-slate-50 rounded p-2 border border-slate-100 font-mono break-all">
-              <span class="font-semibold text-slate-800 uppercase text-[10px] tracking-wider px-1 py-0.5 rounded bg-slate-200 mr-1.5">${escapeHtml(ev.type)}</span>
-              ${escapeHtml(ev.source)}
-              ${ev.matchedValue ? `<span class="text-indigo-600 font-bold ml-1">→ ${escapeHtml(ev.matchedValue)}</span>` : ''}
+  let categoriesHtml = '';
+  for (const [category, techs] of Array.from(categoriesMap.entries()).sort((a, b) =>
+    a[0].localeCompare(b[0])
+  )) {
+    const techCards = techs
+      .map((t) => {
+        const tierClass =
+          t.confidenceTier === 'high'
+            ? 'tier-high'
+            : t.confidenceTier === 'medium'
+            ? 'tier-medium'
+            : 'tier-low';
+
+        const detectionClass =
+          t.detectionType === 'inferred' ? 'det-inferred' : 'det-direct';
+
+        const detectionLabel =
+          t.detectionType === 'inferred'
+            ? `Inferred (Prerequisite of ${escapeHtml(t.parentDependency || 'Parent Framework')})`
+            : 'Direct Observation';
+
+        const versionHtml = t.version
+          ? `<span class="version-badge font-mono">v${escapeHtml(t.version)}</span>`
+          : `<span class="version-undetected font-mono">Undetected</span>`;
+
+        const evidenceItems = (t.evidence || [])
+          .map(
+            (ev) => `
+            <div class="evidence-row font-mono">
+              <span class="evidence-type">${escapeHtml(ev.type)}</span>
+              <span class="evidence-source">${escapeHtml(ev.source)}</span>
+              ${
+                ev.matchedValue && ev.matchedValue !== 'present'
+                  ? `<span class="evidence-match font-bold">→ ${escapeHtml(ev.matchedValue)}</span>`
+                  : ''
+              }
+              <span class="evidence-weight">+${ev.weight} pts</span>
             </div>
           `
-        )
-        .join('');
+          )
+          .join('');
 
-      return `
-        <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
-          <div class="flex items-start justify-between gap-3 mb-2">
+        return `
+        <div class="tech-card">
+          <div class="tech-header">
             <div>
-              <h4 class="font-bold text-slate-900 text-base flex items-center gap-2">
+              <h4 class="tech-title">
                 ${escapeHtml(t.name)}
-                ${t.version ? `<span class="text-xs font-mono font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded">v${escapeHtml(t.version)}</span>` : ''}
+                ${versionHtml}
               </h4>
-              <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(t.description || '')}</p>
+              <p class="tech-desc">${escapeHtml(t.description || '')}</p>
             </div>
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border ${tierBadge}">
-              ${t.confidenceTier} • ${t.confidenceScore}%
-            </span>
+            <div class="badges-group">
+              <span class="badge ${tierClass}">
+                ${escapeHtml(t.confidenceTier.toUpperCase())} • ${t.confidenceScore}%
+              </span>
+              <span class="badge ${detectionClass}">
+                ${escapeHtml(detectionLabel)}
+              </span>
+            </div>
           </div>
 
-          <div class="text-xs text-slate-500 mb-2 italic">
-            ${escapeHtml(t.confidenceReason || '')}
-          </div>
+          ${
+            t.confidenceReason
+              ? `<div class="confidence-reason"><em>${escapeHtml(t.confidenceReason)}</em></div>`
+              : ''
+          }
 
-          ${t.evidence.length > 0 ? `
-            <div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Detection Signals (${t.evidence.length})</div>
+          ${
+            t.evidence && t.evidence.length > 0
+              ? `
+            <div class="evidence-section">
+              <div class="evidence-header">Verified Detection Signals (${t.evidence.length})</div>
               ${evidenceItems}
             </div>
-          ` : ''}
+          `
+              : ''
+          }
         </div>
       `;
-    }).join('');
+      })
+      .join('');
 
     categoriesHtml += `
-      <section class="mb-8">
-        <h3 class="text-base font-bold text-slate-900 uppercase tracking-wider mb-3 flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
-          ${escapeHtml(category)} <span class="text-xs font-normal text-slate-500">(${techs.length})</span>
+      <section class="category-block">
+        <h3 class="category-title">
+          <span class="category-dot"></span>
+          ${escapeHtml(category)} <span class="category-count">(${techs.length})</span>
         </h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="tech-grid">
           ${techCards}
         </div>
       </section>
     `;
   }
+
+  const scanDateFormatted = new Date(snapshot.timestamp || report.generatedAt).toUTCString();
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -160,103 +230,610 @@ export function renderStackReportHtml(report: ReportModel): string {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(report.title)}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    /* ==========================================================================
+       SiteStack Executive Technology Stack Report - Self-Contained Stylesheet
+       Zero external scripts, zero external fonts, zero CDN dependencies.
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 24px 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    .font-bold {
+      font-weight: 700;
+    }
+
+    .report-container {
+      max-width: 1040px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Header */
+    .report-header {
+      background-color: #090a0f;
+      color: #f8fafc;
+      padding: 28px 32px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .report-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      color: #a5b4fc;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+
+    .report-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .report-target {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    .report-target a {
+      color: #818cf8;
+      text-decoration: underline;
+    }
+
+    .btn-print {
+      background: #4f46e5;
+      color: #ffffff;
+      border: 1px solid #6366f1;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-print:hover {
+      background: #4338ca;
+    }
+
+    /* Metrics Bar */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .metric-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .metric-high { color: #34d399; }
+    .metric-med { color: #fbbf24; }
+    .metric-low { color: #94a3b8; }
+    .metric-inf { color: #c084fc; }
+
+    /* Metadata Bar */
+    .metadata-bar {
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 10px 32px;
+      font-size: 11px;
+      color: #475569;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Main Content */
+    .report-main {
+      padding: 32px;
+    }
+
+    .section-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 12px;
+      letter-spacing: -0.01em;
+    }
+
+    .summary-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+    }
+
+    .summary-text {
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.6;
+    }
+
+    .breakdown-row {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cat-pill {
+      font-size: 11px;
+      font-family: ui-monospace, monospace;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 2px 8px;
+      color: #334155;
+    }
+
+    /* Category Blocks & Tech Cards */
+    .category-block {
+      margin-bottom: 32px;
+    }
+
+    .category-title {
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #1e293b;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .category-dot {
+      width: 8px;
+      height: 8px;
+      background: #4f46e5;
+      border-radius: 50%;
+    }
+
+    .category-count {
+      font-size: 12px;
+      font-weight: 500;
+      color: #64748b;
+    }
+
+    .tech-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+      gap: 14px;
+    }
+
+    .tech-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.03);
+    }
+
+    .tech-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .tech-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .version-badge {
+      font-size: 11px;
+      font-weight: 600;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: #334155;
+    }
+
+    .version-undetected {
+      font-size: 10px;
+      color: #94a3b8;
+      font-style: italic;
+    }
+
+    .tech-desc {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .badges-group {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .tier-high {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #a7f3d0;
+    }
+
+    .tier-medium {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+
+    .tier-low {
+      background: #f8fafc;
+      color: #475569;
+      border-color: #e2e8f0;
+    }
+
+    .det-direct {
+      background: #eff6ff;
+      color: #1e40af;
+      border-color: #bfdbfe;
+    }
+
+    .det-inferred {
+      background: #f5f3ff;
+      color: #5b21b6;
+      border-color: #ddd6fe;
+    }
+
+    .confidence-reason {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 8px;
+      line-height: 1.4;
+      background: #f8fafc;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #f1f5f9;
+    }
+
+    .evidence-section {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    .evidence-header {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .evidence-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+      overflow: hidden;
+    }
+
+    .evidence-type {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      background: #e2e8f0;
+      color: #334155;
+      padding: 1px 5px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .evidence-source {
+      color: #334155;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .evidence-match {
+      color: #4f46e5;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    .evidence-weight {
+      color: #059669;
+      font-weight: 700;
+      font-size: 10px;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    /* Transparency Section */
+    .transparency-section {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 20px;
+      margin-top: 32px;
+    }
+
+    .transparency-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .transparency-item h5 {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 4px;
+    }
+
+    .transparency-item p {
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.5;
+    }
+
+    /* Footer */
+    .report-footer {
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      padding: 20px;
+      text-align: center;
+      font-size: 11px;
+      color: #64748b;
+    }
+
+    /* Print Styles */
     @media print {
-      body { background: #fff !important; color: #000 !important; font-size: 12pt; }
-      .no-print { display: none !important; }
-      .page-break { page-break-before: always; }
-      .shadow-sm, .shadow { box-shadow: none !important; }
-      .border { border-color: #e2e8f0 !important; }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        font-size: 10pt;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .report-container {
+        border: none !important;
+        box-shadow: none !important;
+        max-width: 100% !important;
+      }
+
+      .report-header {
+        background: #0f172a !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .tech-card {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+
+      .category-block {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen font-sans antialiased p-6 md:p-12">
-  <div class="max-w-5xl mx-auto bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+<body>
+  <div class="report-container">
     <!-- Header -->
-    <header class="bg-slate-900 text-white p-6 md:p-8">
-      <div class="flex items-center justify-between flex-wrap gap-4">
+    <header class="report-header">
+      <div class="header-top">
         <div>
-          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-indigo-500/20 text-indigo-300 text-xs font-medium uppercase tracking-wider mb-2">
-            SiteStack Technology Stack Report
+          <div class="report-pill">
+            SiteStack Technology Audit Report
           </div>
-          <h1 class="text-2xl md:text-3xl font-bold tracking-tight">${escapeHtml(report.title)}</h1>
-          <p class="text-slate-300 text-sm mt-1">
-            Target: <a href="${escapeHtml(target.canonicalUrl)}" class="text-indigo-300 underline font-mono">${escapeHtml(target.domain)}</a>
+          <h1 class="report-title">${escapeHtml(report.title)}</h1>
+          <p class="report-target font-mono">
+            Target Domain: <a href="${escapeHtml(target.canonicalUrl)}">${escapeHtml(target.domain)}</a>
           </p>
         </div>
         <div class="no-print">
-          <button onclick="window.print()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg shadow-sm transition">
+          <button onclick="window.print()" class="btn-print">
             Print / Save as PDF
           </button>
         </div>
       </div>
 
-      <!-- Stats Bar -->
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-800">
-        <div class="bg-white/5 rounded-lg p-3">
-          <div class="text-xs text-slate-400">Total Tech</div>
-          <div class="text-xl font-bold text-white">${snapshot.stats.total}</div>
+      <!-- Metrics Bar -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Total Detected</div>
+          <div class="metric-val">${snapshot.stats.total}</div>
         </div>
-        <div class="bg-white/5 rounded-lg p-3">
-          <div class="text-xs text-slate-400">High Confidence</div>
-          <div class="text-xl font-bold text-emerald-400">${snapshot.stats.high}</div>
+        <div class="metric-card">
+          <div class="metric-label">High Confidence</div>
+          <div class="metric-val metric-high">${snapshot.stats.high}</div>
         </div>
-        <div class="bg-white/5 rounded-lg p-3">
-          <div class="text-xs text-slate-400">Medium Confidence</div>
-          <div class="text-xl font-bold text-amber-300">${snapshot.stats.medium}</div>
+        <div class="metric-card">
+          <div class="metric-label">Medium Confidence</div>
+          <div class="metric-val metric-med">${snapshot.stats.medium}</div>
         </div>
-        <div class="bg-white/5 rounded-lg p-3">
-          <div class="text-xs text-slate-400">Low Confidence</div>
-          <div class="text-xl font-bold text-slate-400">${snapshot.stats.low}</div>
+        <div class="metric-card">
+          <div class="metric-label">Low Confidence</div>
+          <div class="metric-val metric-low">${snapshot.stats.low}</div>
         </div>
-        <div class="bg-white/5 rounded-lg p-3">
-          <div class="text-xs text-slate-400">Inferred Architecture</div>
-          <div class="text-xl font-bold text-indigo-300">${snapshot.stats.inferred}</div>
+        <div class="metric-card">
+          <div class="metric-label">Inferred Architecture</div>
+          <div class="metric-val metric-inf">${snapshot.stats.inferred}</div>
         </div>
       </div>
     </header>
 
-    <!-- Meta details -->
-    <div class="bg-slate-100 border-b border-slate-200 px-6 md:px-8 py-3 text-xs text-slate-600 flex flex-wrap justify-between gap-2">
-      <div><strong>Generated:</strong> ${new Date(report.generatedAt).toUTCString()}</div>
-      <div><strong>Engine Duration:</strong> ${snapshot.timing.engineDurationMs}ms</div>
+    <!-- Metadata Details Bar -->
+    <div class="metadata-bar font-mono">
+      <div><strong>Scanned:</strong> ${escapeHtml(scanDateFormatted)}</div>
+      <div><strong>Engine Latency:</strong> ${snapshot.timing.engineDurationMs}ms</div>
       <div><strong>Author:</strong> ${escapeHtml(report.author || 'SiteStack')}</div>
-      <div><strong>Report ID:</strong> <span class="font-mono">${escapeHtml(report.id)}</span></div>
+      <div><strong>Report ID:</strong> ${escapeHtml(report.id)}</div>
     </div>
 
     <!-- Content Sections -->
-    <main class="p-6 md:p-8">
-      <div class="mb-8">
-        <h2 class="text-lg font-bold text-slate-900 mb-2">Executive Summary</h2>
-        <p class="text-sm text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-4">
-          This report documents the client-side, runtime, and architectural technologies detected on
-          <strong class="text-slate-900">${escapeHtml(target.domain)}</strong>.
-          SiteStack evaluated DOM elements, runtime JavaScript execution namespaces, resource scripts, and HTTP response headers.
-          No uncorroborated single-signal detections are classified as High confidence.
+    <main class="report-main">
+      <!-- 1. Executive Summary -->
+      <div class="summary-box">
+        <h2 class="section-title">Executive Summary</h2>
+        <p class="summary-text">
+          This report presents a factual, evidence-based inventory of client-accessible technologies observed on
+          <strong class="font-bold">${escapeHtml(target.domain)}</strong> (${escapeHtml(target.canonicalUrl)}).
+          Evaluations reflect corroboration across DOM elements, JavaScript runtime globals, network asset deliveries,
+          and HTTP response headers against SiteStack's 80 verified canonical definitions.
         </p>
+
+        ${
+          categoriesMap.size > 0
+            ? `<div class="breakdown-row">${categoryBreakdown}</div>`
+            : ''
+        }
       </div>
 
-      <div class="border-t border-slate-200 pt-6">
-        <h2 class="text-lg font-bold text-slate-900 mb-4">Detected Technology Layers</h2>
-        ${categoriesHtml || '<p class="text-slate-500 italic">No technologies detected.</p>'}
+      <!-- 2. Detected Technology Layers -->
+      <div>
+        <h2 class="section-title">Technology Inventory</h2>
+        ${categoriesHtml || '<p style="color: #64748b; font-style: italic; padding: 12px 0;">No technologies were detected on this page.</p>'}
+      </div>
+
+      <!-- 3. Transparency & Methodology -->
+      <div class="transparency-section">
+        <h2 class="section-title">Detection Methodology & Transparency</h2>
+        <div class="transparency-grid">
+          <div class="transparency-item">
+            <h5>Direct vs. Inferred Detections</h5>
+            <p>
+              Technologies marked as <em>Direct</em> were observed directly through in-memory globals, DOM nodes, or network requests.
+              Technologies marked as <em>Inferred</em> represent verified architectural prerequisites (e.g. React when Next.js is confirmed).
+            </p>
+          </div>
+          <div class="transparency-item">
+            <h5>Version Transparency</h5>
+            <p>
+              When a version is listed as <em>Undetected</em>, production client bundles do not expose a reliable version string.
+              SiteStack avoids guessing and does not infer that missing version data indicates outdated software.
+            </p>
+          </div>
+          <div class="transparency-item">
+            <h5>Non-Exhaustive Scope</h5>
+            <p>
+              This report reflects client-accessible technologies evaluated against SiteStack's canonical catalog.
+              It does not inspect private backend databases or unexposed cloud infrastructure, and should not be construed as an exhaustive inventory of all internal systems.
+            </p>
+          </div>
+          <div class="transparency-item">
+            <h5>Objective Factual Standards</h5>
+            <p>
+              All confidence tiers are derived deterministically from multi-class signal corroboration and calibrated ceilings.
+              SiteStack does not compute subjective security, vulnerability, or modernization scores.
+            </p>
+          </div>
+        </div>
       </div>
     </main>
 
     <!-- Footer -->
-    <footer class="bg-slate-50 border-t border-slate-200 p-6 text-center text-xs text-slate-400">
-      Report generated by SiteStack Technology Intelligence Engine • Local-first privacy guaranteed
+    <footer class="report-footer">
+      Generated locally by SiteStack Technology Intelligence Engine • 100% Local-First Browser Execution • Zero Telemetry
     </footer>
   </div>
 </body>
 </html>`;
-}
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }

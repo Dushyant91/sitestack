@@ -129,15 +129,15 @@ export const FooterActions: React.FC<FooterActionsProps> = ({ scanResult, disabl
           onClick={() => handleExport('html')}
           disabled={disabled || !scanResult}
           title="Generate executive HTML stack report • Print to PDF (via browser print dialog)"
-          aria-label="Export HTML report"
-          className="min-h-[26px] px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white transition-all text-[10px] font-mono font-medium border border-white/[0.08] disabled:opacity-30 active:scale-95 flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none"
+          aria-label="Generate Executive HTML Stack Report"
+          className="min-h-[26px] px-2 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 transition-all text-[10px] font-medium border border-amber-500/30 disabled:opacity-30 active:scale-95 flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:outline-none"
         >
           {copiedFormat === 'html' ? (
             <Check className="w-3 h-3 text-emerald-400" />
           ) : (
             <FileText className="w-3 h-3 text-amber-400" />
           )}
-          <span>HTML</span>
+          <span>Report</span>
         </button>
 
         <button
