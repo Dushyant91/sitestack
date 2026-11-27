@@ -12,6 +12,8 @@ import {
   Square,
   AlertTriangle,
   RotateCcw,
+  ArrowLeftRight,
+  History as HistoryIcon,
 } from 'lucide-react';
 import { ScanResult } from '../../engine/types';
 import {
@@ -24,6 +26,9 @@ import {
   exportMultiScanToCsv,
 } from '../utils/export';
 import { formatRelativeTime } from '../utils/formatters';
+import { StackComparisonModal } from './diff/StackComparisonModal';
+import { StackTimelineModal } from './timeline/StackTimelineModal';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface HistoryModalProps {
   onClose: () => void;
@@ -42,6 +47,24 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [exportFeedback, setExportFeedback] = useState<string | null>(null);
+  const [comparingPair, setComparingPair] = useState<[ScanResult, ScanResult] | null>(null);
+  const [timelineDomain, setTimelineDomain] = useState<string | null>(null);
+
+  // Derive the two selected scans for comparison safely
+  const selectedScansForCompare = useMemo(() => {
+    if (selectedIds.size !== 2) return null;
+    const ids = Array.from(selectedIds);
+    const scanA = history.find((s) => String(s.id || s.timestamp) === ids[0]);
+    const scanB = history.find((s) => String(s.id || s.timestamp) === ids[1]);
+    if (scanA && scanB) return [scanA, scanB] as [ScanResult, ScanResult];
+    return null;
+  }, [selectedIds, history]);
+
+  const handleOpenComparison = () => {
+    if (selectedScansForCompare) {
+      setComparingPair(selectedScansForCompare);
+    }
+  };
 
   const loadHistory = async () => {
     setLoading(true);
@@ -59,6 +82,17 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   useEffect(() => {
     loadHistory();
   }, []);
+
+  // Centralized overlay stack Escape handler for HistoryModal
+  useEscapeKey(() => {
+    if (comparingPair) {
+      setComparingPair(null);
+    } else if (timelineDomain) {
+      setTimelineDomain(null);
+    } else {
+      onClose();
+    }
+  });
 
   // Filter history by search query (matches domain, url, or detected technology names)
   const filteredHistory = useMemo(() => {
@@ -214,21 +248,78 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
 
           {/* Selection & Export Action Row */}
           <div className="flex items-center justify-between text-[10px] font-mono">
-            <button
-              onClick={handleSelectAll}
-              className="flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors"
-            >
-              {selectedIds.size === filteredHistory.length && filteredHistory.length > 0 ? (
-                <CheckSquare className="w-3 h-3 text-indigo-400" />
-              ) : (
-                <Square className="w-3 h-3 text-zinc-500" />
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={handleSelectAll}
+                className="flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors"
+              >
+                {selectedIds.size === filteredHistory.length && filteredHistory.length > 0 ? (
+                  <CheckSquare className="w-3 h-3 text-indigo-400" />
+                ) : (
+                  <Square className="w-3 h-3 text-zinc-500" />
+                )}
+                <span>
+                  {selectedIds.size > 0 ? `${selectedIds.size} Selected` : 'Select All'}
+                </span>
+              </button>
+
+              {selectedIds.size > 0 && (
+                <button
+                  onClick={() => setSelectedIds(new Set())}
+                  className="text-zinc-500 hover:text-zinc-300 underline text-[9px] ml-0.5 transition-colors"
+                  title="Clear selection"
+                >
+                  Clear
+                </button>
               )}
-              <span>
-                {selectedIds.size > 0 ? `${selectedIds.size} Selected` : 'Select All'}
-              </span>
-            </button>
+            </div>
 
             <div className="flex items-center gap-1.5">
+              {/* Timeline action */}
+              <button
+                onClick={() => {
+                  if (selectedIds.size === 1) {
+                    const id = Array.from(selectedIds)[0];
+                    const s = history.find((scan) => String(scan.id || scan.timestamp) === id);
+                    if (s) {
+                      setTimelineDomain(s.domain);
+                      return;
+                    }
+                  }
+                  if (filteredHistory.length > 0) {
+                    setTimelineDomain(filteredHistory[0].domain);
+                  }
+                }}
+                disabled={history.length === 0}
+                title="View chronological technology stack timeline"
+                aria-label="View Stack Timeline"
+                className="px-2 py-0.5 rounded border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white transition-all flex items-center gap-1 text-[10px] active:scale-95"
+              >
+                <HistoryIcon className="w-2.5 h-2.5 text-cyan-400" />
+                <span>Timeline</span>
+              </button>
+
+              {/* Compare action: enabled only when exactly 2 scans are selected */}
+              <button
+                disabled={selectedIds.size !== 2}
+                onClick={handleOpenComparison}
+                title={
+                  selectedIds.size === 2
+                    ? 'Compare the 2 selected stacks side-by-side'
+                    : selectedIds.size === 1
+                    ? 'Select 1 more scan to compare'
+                    : 'Select exactly 2 scans to compare'
+                }
+                className={`px-2 py-0.5 rounded border transition-all flex items-center gap-1 text-[10px] ${
+                  selectedIds.size === 2
+                    ? 'bg-indigo-600 hover:bg-indigo-500 text-white font-bold border-indigo-500/50 shadow-sm shadow-indigo-600/30 active:scale-95 cursor-pointer'
+                    : 'bg-white/[0.02] text-zinc-500 border-white/[0.05] opacity-50 cursor-not-allowed'
+                }`}
+              >
+                <ArrowLeftRight className="w-2.5 h-2.5" />
+                <span>Compare (2)</span>
+              </button>
+
               {selectedIds.size > 0 && (
                 <button
                   onClick={handleDeleteSelected}
@@ -368,6 +459,19 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                     )}
                   </div>
 
+                  {/* Row Timeline Button */}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setTimelineDomain(scan.domain);
+                    }}
+                    title={`View Stack Timeline for ${scan.domain}`}
+                    aria-label={`View Stack Timeline for ${scan.domain}`}
+                    className="p-1 rounded text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors opacity-70 group-hover:opacity-100"
+                  >
+                    <HistoryIcon className="w-3 h-3" />
+                  </button>
+
                   {/* Individual Delete Button */}
                   <button
                     onClick={(e) => handleDeleteItem(e, scan)}
@@ -388,6 +492,29 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         <span>Stored locally in chrome.storage</span>
         <span>Max 50 scans</span>
       </div>
+
+      {/* Stack Comparison Modal View */}
+      {comparingPair && (
+        <StackComparisonModal
+          scanA={comparingPair[0]}
+          scanB={comparingPair[1]}
+          onClose={() => setComparingPair(null)}
+        />
+      )}
+
+      {/* Stack Timeline Modal View */}
+      {timelineDomain && (
+        <StackTimelineModal
+          initialDomain={timelineDomain}
+          allHistory={history}
+          onClose={() => setTimelineDomain(null)}
+          onSelectScan={(scan) => {
+            onSelectScan(scan);
+            setTimelineDomain(null);
+            onClose();
+          }}
+        />
+      )}
     </div>
   );
 };
