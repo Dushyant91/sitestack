@@ -10,7 +10,7 @@ import {
   Filter,
 } from 'lucide-react';
 import { ArchitectureGraph, ArchitectureGraphNode } from '../../engine/architecture/graph/types';
-import { CanvasFilterState } from '../types';
+import { CanvasFilterState, NodeDiffMeta } from '../types';
 
 export interface CanvasSidebarProps {
   readonly graph: ArchitectureGraph | null;
@@ -19,6 +19,18 @@ export interface CanvasSidebarProps {
   readonly onSelectNode: (node: ArchitectureGraphNode) => void;
   readonly selectedNodeId: string | null;
   readonly theme?: 'dark' | 'light';
+
+  // Visual diff props
+  readonly diffMetaMap?: ReadonlyMap<string, NodeDiffMeta> | null;
+  readonly diffStats?: {
+    readonly totalUniqueTechnologies: number;
+    readonly sharedCount: number;
+    readonly leftOnlyCount: number;
+    readonly rightOnlyCount: number;
+    readonly versionDriftCount: number;
+  } | null;
+  readonly domainA?: string;
+  readonly domainB?: string;
 }
 
 export const CanvasSidebar: React.FC<CanvasSidebarProps> = ({
@@ -28,6 +40,10 @@ export const CanvasSidebar: React.FC<CanvasSidebarProps> = ({
   onSelectNode,
   selectedNodeId,
   theme = 'dark',
+  diffMetaMap: _diffMetaMap,
+  diffStats,
+  domainA,
+  domainB,
 }) => {
   if (!graph) return null;
 
@@ -61,6 +77,92 @@ export const CanvasSidebar: React.FC<CanvasSidebarProps> = ({
     <aside className={`w-64 flex flex-col shrink-0 overflow-y-auto select-none z-10 text-xs transition-colors duration-200 ${
       isLight ? 'bg-white border-r border-slate-200 text-slate-800' : 'bg-[#0b0d14] border-r border-white/[0.08] text-zinc-100'
     }`}>
+      {/* 0. Stack Diff Filters (Comparison Mode) */}
+      {diffStats && (
+        <div className={`p-3.5 border-b ${isLight ? 'border-slate-200' : 'border-white/[0.08]'}`}>
+          <div className={`flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[10px] mb-2.5 ${
+            isLight ? 'text-slate-500' : 'text-zinc-400'
+          }`}>
+            <Layers className="w-3 h-3 text-indigo-400" />
+            <span>Stack Diff Filters</span>
+          </div>
+
+          <div className="space-y-1">
+            <button
+              onClick={() => onFiltersChange({ ...filters, diffFilter: 'all' })}
+              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors text-xs font-mono cursor-pointer ${
+                !filters.diffFilter || filters.diffFilter === 'all'
+                  ? (isLight ? 'bg-indigo-50 text-indigo-900 font-bold border border-indigo-200' : 'bg-white/[0.08] text-white font-bold border border-white/20')
+                  : (isLight ? 'text-slate-600 hover:bg-slate-100' : 'text-zinc-400 hover:bg-white/[0.04]')
+              }`}
+            >
+              <span>All Technologies</span>
+              <span className="font-bold">{diffStats.totalUniqueTechnologies}</span>
+            </button>
+
+            <button
+              onClick={() => onFiltersChange({ ...filters, diffFilter: filters.diffFilter === 'shared' ? 'all' : 'shared' })}
+              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors text-xs font-mono cursor-pointer ${
+                filters.diffFilter === 'shared'
+                  ? (isLight ? 'bg-emerald-50 text-emerald-900 font-bold border border-emerald-300' : 'bg-emerald-500/20 text-emerald-200 font-bold border border-emerald-500/30')
+                  : (isLight ? 'text-slate-600 hover:bg-slate-100' : 'text-zinc-400 hover:bg-white/[0.04]')
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>Shared</span>
+              </span>
+              <span className="font-bold">{diffStats.sharedCount}</span>
+            </button>
+
+            <button
+              onClick={() => onFiltersChange({ ...filters, diffFilter: filters.diffFilter === 'left_only' ? 'all' : 'left_only' })}
+              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors text-xs font-mono cursor-pointer ${
+                filters.diffFilter === 'left_only'
+                  ? (isLight ? 'bg-cyan-50 text-cyan-900 font-bold border border-cyan-300' : 'bg-cyan-500/20 text-cyan-200 font-bold border border-cyan-500/30')
+                  : (isLight ? 'text-slate-600 hover:bg-slate-100' : 'text-zinc-400 hover:bg-white/[0.04]')
+              }`}
+            >
+              <span className="flex items-center gap-1.5 truncate pr-2">
+                <span className="w-2 h-2 rounded-full bg-cyan-400 shrink-0" />
+                <span className="truncate">{domainA || 'Scan A'} Only</span>
+              </span>
+              <span className="shrink-0 font-bold">{diffStats.leftOnlyCount}</span>
+            </button>
+
+            <button
+              onClick={() => onFiltersChange({ ...filters, diffFilter: filters.diffFilter === 'right_only' ? 'all' : 'right_only' })}
+              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors text-xs font-mono cursor-pointer ${
+                filters.diffFilter === 'right_only'
+                  ? (isLight ? 'bg-purple-50 text-purple-900 font-bold border border-purple-300' : 'bg-purple-500/20 text-purple-200 font-bold border border-purple-500/30')
+                  : (isLight ? 'text-slate-600 hover:bg-slate-100' : 'text-zinc-400 hover:bg-white/[0.04]')
+              }`}
+            >
+              <span className="flex items-center gap-1.5 truncate pr-2">
+                <span className="w-2 h-2 rounded-full bg-purple-400 shrink-0" />
+                <span className="truncate">{domainB || 'Scan B'} Only</span>
+              </span>
+              <span className="shrink-0 font-bold">{diffStats.rightOnlyCount}</span>
+            </button>
+
+            <button
+              onClick={() => onFiltersChange({ ...filters, diffFilter: filters.diffFilter === 'drift' ? 'all' : 'drift' })}
+              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors text-xs font-mono cursor-pointer ${
+                filters.diffFilter === 'drift'
+                  ? (isLight ? 'bg-amber-50 text-amber-900 font-bold border border-amber-300' : 'bg-amber-500/20 text-amber-200 font-bold border border-amber-500/30')
+                  : (isLight ? 'text-slate-600 hover:bg-slate-100' : 'text-zinc-400 hover:bg-white/[0.04]')
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-400" />
+                <span>Version Drift</span>
+              </span>
+              <span className="font-bold">{diffStats.versionDriftCount}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Connection Evidence Filters */}
       <div className={`p-3.5 border-b ${isLight ? 'border-slate-200' : 'border-white/[0.08]'}`}>
         <div className={`flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[10px] mb-2.5 ${

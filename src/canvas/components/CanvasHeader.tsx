@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { ArchitectureGraph } from '../../engine/architecture/graph/types';
 import { ScanResult } from '../../engine/types';
-import { CanvasViewport } from '../types';
+import { CanvasViewport, VisualDiffFilter } from '../types';
 import { CanvasExportMenu } from './CanvasExportMenu';
 import { SiteStackLogo } from '../../popup/components/SiteStackLogo';
 
@@ -43,6 +43,22 @@ export interface CanvasHeaderProps {
   readonly onClose?: () => void;
   readonly theme?: 'dark' | 'light';
   readonly onToggleTheme?: () => void;
+
+  // Comparison mode props
+  readonly isComparisonMode?: boolean;
+  readonly domainA?: string;
+  readonly domainB?: string;
+  readonly timestampA?: number;
+  readonly timestampB?: number;
+  readonly diffStats?: {
+    readonly totalUniqueTechnologies: number;
+    readonly sharedCount: number;
+    readonly leftOnlyCount: number;
+    readonly rightOnlyCount: number;
+    readonly versionDriftCount: number;
+  } | null;
+  readonly diffFilter?: VisualDiffFilter;
+  readonly onDiffFilterChange?: (filter: VisualDiffFilter) => void;
 }
 
 export const CanvasHeader: React.FC<CanvasHeaderProps> = ({
@@ -62,6 +78,14 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({
   onClose,
   theme = 'dark',
   onToggleTheme,
+  isComparisonMode = false,
+  domainA,
+  domainB,
+  timestampA,
+  timestampB,
+  diffStats,
+  diffFilter = 'all',
+  onDiffFilterChange,
 }) => {
   const formattedTime = timestamp
     ? new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -98,9 +122,11 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({
             <div className="flex items-center gap-1.5">
               <span className={`font-bold text-xs tracking-wide ${isLight ? 'text-slate-900' : 'text-white'}`}>SiteStack</span>
               <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold ${
-                isLight ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                isComparisonMode
+                  ? (isLight ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30')
+                  : (isLight ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30')
               }`}>
-                CANVAS
+                {isComparisonMode ? 'STACK DIFF' : 'CANVAS'}
               </span>
             </div>
           </div>
@@ -108,40 +134,128 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({
 
         <div className={`h-4 w-px hidden sm:block ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
 
-        {/* Domain Badge */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-baseline gap-1.5">
-            <span className={`font-bold text-xs font-mono tracking-tight max-w-[200px] sm:max-w-[260px] truncate ${
-              isLight ? 'text-slate-800' : 'text-zinc-200'
-            }`}>
-              {domain || 'Website Architecture'}
-            </span>
-            {formattedTime && (
-              <span className={`text-[10px] font-mono hidden md:inline ${isLight ? 'text-slate-500' : 'text-zinc-500'}`}>
-                ({formattedTime})
+        {/* Domain Badge or Comparison Domains */}
+        {isComparisonMode ? (
+          <div className="flex items-center gap-2">
+            <div className="flex items-baseline gap-1.5 text-xs font-mono">
+              <span className="font-bold text-cyan-400 truncate max-w-[150px] sm:max-w-[190px]" title={domainA}>
+                {domainA || 'Scan A'}
               </span>
+              {timestampA && (
+                <span className="text-[10px] text-zinc-500 hidden xl:inline">
+                  ({new Date(timestampA).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
+                </span>
+              )}
+              <span className="text-zinc-500 font-bold text-[10px] px-0.5">VS</span>
+              <span className="font-bold text-purple-400 truncate max-w-[150px] sm:max-w-[190px]" title={domainB}>
+                {domainB || 'Scan B'}
+              </span>
+              {timestampB && (
+                <span className="text-[10px] text-zinc-500 hidden xl:inline">
+                  ({new Date(timestampB).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
+                </span>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <div className="flex items-baseline gap-1.5">
+              <span className={`font-bold text-xs font-mono tracking-tight max-w-[200px] sm:max-w-[260px] truncate ${
+                isLight ? 'text-slate-800' : 'text-zinc-200'
+              }`}>
+                {domain || 'Website Architecture'}
+              </span>
+              {formattedTime && (
+                <span className={`text-[10px] font-mono hidden md:inline ${isLight ? 'text-slate-500' : 'text-zinc-500'}`}>
+                  ({formattedTime})
+                </span>
+              )}
+            </div>
+
+            {url && (
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`p-1 rounded transition-colors hidden sm:inline-flex ${
+                  isLight ? 'text-slate-400 hover:text-indigo-600' : 'text-zinc-500 hover:text-zinc-300'
+                }`}
+                title={`Open target URL: ${url}`}
+                aria-label="Open target website"
+              >
+                <ExternalLink className="w-3 h-3" />
+              </a>
             )}
           </div>
-
-          {url && (
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`p-1 rounded transition-colors hidden sm:inline-flex ${
-                isLight ? 'text-slate-400 hover:text-indigo-600' : 'text-zinc-500 hover:text-zinc-300'
-              }`}
-              title={`Open target URL: ${url}`}
-              aria-label="Open target website"
-            >
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Center: Graph Metrics Summary */}
-      {graph && (
+      {/* Center: Graph Metrics Summary or Comparison Filters */}
+      {isComparisonMode && diffStats ? (
+        <div className="hidden lg:flex items-center gap-1.5 text-[11px] font-mono">
+          <button
+            onClick={() => onDiffFilterChange?.('all')}
+            className={`px-2 py-0.5 rounded-md border transition-all ${
+              diffFilter === 'all'
+                ? (isLight ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-indigo-500/30 text-white border-indigo-400')
+                : (isLight ? 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200' : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:bg-white/[0.08]')
+            }`}
+          >
+            All <strong className="font-bold">({diffStats.totalUniqueTechnologies})</strong>
+          </button>
+
+          <button
+            onClick={() => onDiffFilterChange?.('shared')}
+            className={`px-2 py-0.5 rounded-md border transition-all flex items-center gap-1 ${
+              diffFilter === 'shared'
+                ? (isLight ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-emerald-500/30 text-emerald-200 border-emerald-400')
+                : (isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20')
+            }`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            Shared <strong className="font-bold">({diffStats.sharedCount})</strong>
+          </button>
+
+          <button
+            onClick={() => onDiffFilterChange?.('left_only')}
+            className={`px-2 py-0.5 rounded-md border transition-all flex items-center gap-1 ${
+              diffFilter === 'left_only'
+                ? (isLight ? 'bg-cyan-600 text-white border-cyan-700' : 'bg-cyan-500/30 text-cyan-200 border-cyan-400')
+                : (isLight ? 'bg-cyan-50 text-cyan-700 border-cyan-200 hover:bg-cyan-100' : 'bg-cyan-500/10 text-cyan-300 border-cyan-500/20 hover:bg-cyan-500/20')
+            }`}
+            title={`Technologies detected only on ${domainA || 'Scan A'}`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+            A Only <strong className="font-bold">({diffStats.leftOnlyCount})</strong>
+          </button>
+
+          <button
+            onClick={() => onDiffFilterChange?.('right_only')}
+            className={`px-2 py-0.5 rounded-md border transition-all flex items-center gap-1 ${
+              diffFilter === 'right_only'
+                ? (isLight ? 'bg-purple-600 text-white border-purple-700' : 'bg-purple-500/30 text-purple-200 border-purple-400')
+                : (isLight ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100' : 'bg-purple-500/10 text-purple-300 border-purple-500/20 hover:bg-purple-500/20')
+            }`}
+            title={`Technologies detected only on ${domainB || 'Scan B'}`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
+            B Only <strong className="font-bold">({diffStats.rightOnlyCount})</strong>
+          </button>
+
+          <button
+            onClick={() => onDiffFilterChange?.('drift')}
+            className={`px-2 py-0.5 rounded-md border transition-all flex items-center gap-1 ${
+              diffFilter === 'drift'
+                ? (isLight ? 'bg-amber-600 text-white border-amber-700' : 'bg-amber-500/30 text-amber-200 border-amber-400')
+                : (isLight ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-amber-500/10 text-amber-300 border-amber-500/20 hover:bg-amber-500/20')
+            }`}
+            title="Shared technologies with differing detected version strings"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            Version Drift <strong className="font-bold">({diffStats.versionDriftCount})</strong>
+          </button>
+        </div>
+      ) : graph && (
         <div className="hidden lg:flex items-center gap-2 text-xs font-mono">
           <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
             isLight ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-white/[0.04] border-white/[0.08] text-zinc-300'

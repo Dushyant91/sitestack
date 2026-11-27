@@ -19,7 +19,10 @@ import {
   CanvasFilterState,
   CANVAS_MIN_ZOOM,
   CANVAS_MAX_ZOOM,
+  NodeDiffMeta,
+  VisualDiffFilter,
 } from '../types';
+import { StackComparisonResult } from '../../popup/utils/comparison';
 import { computeCanvasGraphLayout } from '../layout/canvas-layout';
 
 export interface CanvasGraphProps {
@@ -30,6 +33,18 @@ export interface CanvasGraphProps {
   readonly selectedNodeId: string | null;
   readonly onSelectNode: (node: ArchitectureGraphNode | null) => void;
   readonly theme?: 'dark' | 'light';
+
+  // Visual stack diff props
+  readonly diffMetaMap?: ReadonlyMap<string, NodeDiffMeta> | null;
+  readonly diffResult?: StackComparisonResult | null;
+  readonly diffStats?: {
+    readonly totalUniqueTechnologies: number;
+    readonly sharedCount: number;
+    readonly leftOnlyCount: number;
+    readonly rightOnlyCount: number;
+    readonly versionDriftCount: number;
+  } | null;
+  readonly onDiffFilterChange?: (filter: VisualDiffFilter) => void;
 }
 
 export const CanvasGraph: React.FC<CanvasGraphProps> = ({
@@ -40,6 +55,10 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
   selectedNodeId,
   onSelectNode,
   theme = 'dark',
+  diffMetaMap,
+  diffResult: _diffResult,
+  diffStats,
+  onDiffFilterChange,
 }) => {
   const isLight = theme === 'light';
   const containerRef = useRef<HTMLDivElement>(null);
@@ -360,43 +379,106 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
               nodeLayout.node.category.toLowerCase().includes(q) ||
               nodeLayout.node.id.toLowerCase().includes(q);
 
-            const isDimmed = (activeFocusIds !== null && !isFocused) || !isSearchMatch;
+            const diffMeta = diffMetaMap?.get(nodeLayout.node.id);
+
+            // Filter matching in diff mode
+            const isDiffMatch =
+              !filters.diffFilter ||
+              filters.diffFilter === 'all' ||
+              !diffMetaMap ||
+              (() => {
+                if (!diffMeta) return true;
+                if (filters.diffFilter === 'shared') return diffMeta.diffStatus === 'shared';
+                if (filters.diffFilter === 'left_only') return diffMeta.diffStatus === 'left_only';
+                if (filters.diffFilter === 'right_only') return diffMeta.diffStatus === 'right_only';
+                if (filters.diffFilter === 'drift') return diffMeta.versionChanged;
+                return true;
+              })();
+
+            const isDimmed = (activeFocusIds !== null && !isFocused) || !isSearchMatch || !isDiffMatch;
 
             const isDirect = nodeLayout.node.isDirect;
             const isInferred = nodeLayout.node.isInferred;
 
-            const cardBorderColor = isSelected
+            let cardBorderColor = isSelected
               ? (isLight ? '#4f46e5' : '#6366f1')
               : isHovered
               ? (isLight ? 'rgba(0, 0, 0, 0.3)' : 'rgba(255, 255, 255, 0.3)')
               : (isLight ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.08)');
 
-            const cardBgColor = isSelected
+            let cardBgColor = isSelected
               ? (isLight ? '#eef2ff' : '#141829')
               : (isLight ? '#ffffff' : '#0f121d');
 
-            const badgeBg = nodeLayout.isStackFoundation
+            let stripeColor = isDirect ? '#10b981' : isInferred ? '#8b5cf6' : '#64748b';
+            let cardStrokeDash: string | undefined = undefined;
+
+            let badgeBg = nodeLayout.isStackFoundation
               ? (isLight ? '#e0e7ff' : '#312e81')
               : nodeLayout.isStackDependent
               ? (isLight ? '#f1f5f9' : '#1e293b')
               : (isLight ? '#f4f4f5' : '#18181b');
 
-            const badgeColor = nodeLayout.isStackFoundation
+            let badgeColor = nodeLayout.isStackFoundation
               ? (isLight ? '#4338ca' : '#a5b4fc')
               : nodeLayout.isStackDependent
               ? (isLight ? '#475569' : '#94a3b8')
               : (isLight ? '#52525b' : '#a1a1aa');
 
-            const statusText = nodeLayout.isStackFoundation
+            let statusText = nodeLayout.isStackFoundation
               ? 'FOUNDATION'
               : nodeLayout.isStackDependent
               ? `DEPENDENT (R${nodeLayout.node.topologicalRank})`
               : 'INDEPENDENT';
 
+            if (diffMeta) {
+              if (diffMeta.versionChanged) {
+                stripeColor = '#f59e0b'; // amber
+                if (!isSelected) {
+                  cardBorderColor = isLight ? '#f59e0b' : '#d97706';
+                  cardBgColor = isLight ? '#fffbeb' : '#1c1507';
+                }
+                badgeBg = isLight ? '#fef3c7' : '#78350f';
+                badgeColor = isLight ? '#92400e' : '#fde68a';
+                statusText = 'VERSION DRIFT';
+              } else if (diffMeta.diffStatus === 'left_only') {
+                stripeColor = '#06b6d4'; // cyan (Scan A)
+                if (!isSelected) {
+                  cardBorderColor = isLight ? '#06b6d4' : '#0891b2';
+                  cardBgColor = isLight ? '#ecfeff' : '#081c24';
+                  cardStrokeDash = '5,3';
+                }
+                badgeBg = isLight ? '#cffafe' : '#164e63';
+                badgeColor = isLight ? '#0e7490' : '#67e8f9';
+                statusText = 'SCAN A ONLY';
+              } else if (diffMeta.diffStatus === 'right_only') {
+                stripeColor = '#a855f7'; // purple (Scan B)
+                if (!isSelected) {
+                  cardBorderColor = isLight ? '#a855f7' : '#9333ea';
+                  cardBgColor = isLight ? '#faf5ff' : '#180a26';
+                  cardStrokeDash = '5,3';
+                }
+                badgeBg = isLight ? '#f3e8ff' : '#581c87';
+                badgeColor = isLight ? '#7e22ce' : '#d8b4fe';
+                statusText = 'SCAN B ONLY';
+              } else {
+                // shared identical
+                stripeColor = '#10b981'; // emerald
+                if (!isSelected) {
+                  cardBorderColor = isLight ? '#a7f3d0' : '#064e3b';
+                  cardBgColor = isLight ? '#f0fdf4' : '#061a12';
+                }
+                badgeBg = isLight ? '#d1fae5' : '#064e3b';
+                badgeColor = isLight ? '#047857' : '#6ee7b7';
+                statusText = 'SHARED';
+              }
+            }
+
             return (
               <g
                 key={nodeLayout.node.id}
                 data-node-id={nodeLayout.node.id}
+                data-testid={`canvas-node-${nodeLayout.node.id}`}
                 transform={`translate(${nodeLayout.x}, ${nodeLayout.y})`}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -425,6 +507,7 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
                   fill={cardBgColor}
                   stroke={cardBorderColor}
                   strokeWidth={isSelected ? 2 : 1}
+                  strokeDasharray={cardStrokeDash}
                 />
 
                 {/* Left Evidence Indicator Stripe */}
@@ -434,7 +517,7 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
                   width={4}
                   height={nodeLayout.height}
                   rx={2}
-                  fill={isDirect ? '#10b981' : isInferred ? '#8b5cf6' : '#64748b'}
+                  fill={stripeColor}
                 />
 
                 {/* Technology Icon / Initials */}
@@ -478,21 +561,34 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
                 <text
                   x={48}
                   y={40}
-                  fill={isLight ? '#64748b' : '#94a3b8'}
+                  fill={diffMeta?.versionChanged ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#64748b' : '#94a3b8')}
                   fontSize={10}
                   fontFamily="ui-monospace, monospace"
+                  fontWeight={diffMeta?.versionChanged ? 700 : 400}
                 >
                   {(() => {
+                    if (diffMeta?.versionChanged) {
+                      const vText = `v${diffMeta.leftVersion || '?'} → v${diffMeta.rightVersion || '?'}`;
+                      return vText.length > 22 ? `${vText.slice(0, 20)}...` : vText;
+                    }
+                    if (diffMeta?.diffStatus === 'left_only') {
+                      const vText = `${nodeLayout.node.category}${diffMeta.leftVersion ? ` · v${diffMeta.leftVersion}` : ''}`;
+                      return vText.length > 22 ? `${vText.slice(0, 20)}...` : vText;
+                    }
+                    if (diffMeta?.diffStatus === 'right_only') {
+                      const vText = `${nodeLayout.node.category}${diffMeta.rightVersion ? ` · v${diffMeta.rightVersion}` : ''}`;
+                      return vText.length > 22 ? `${vText.slice(0, 20)}...` : vText;
+                    }
                     const text = `${nodeLayout.node.category}${nodeLayout.node.version ? ` · v${nodeLayout.node.version}` : ''}`;
                     return text.length > 22 ? `${text.slice(0, 20)}...` : text;
                   })()}
                 </text>
 
-                {/* Status Pill (Foundation / Dependent / Independent) */}
+                {/* Status Pill (Foundation / Dependent / Independent / Diff Status) */}
                 <rect
                   x={12}
                   y={47}
-                  width={nodeLayout.isStackDependent ? 104 : 84}
+                  width={statusText.length > 12 ? 104 : 84}
                   height={15}
                   rx={4}
                   fill={badgeBg}
@@ -536,6 +632,71 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
           })}
         </g>
       </svg>
+
+      {/* Floating Diff HUD Legend */}
+      {diffMetaMap && diffStats && (
+        <div
+          data-testid="canvas-diff-legend"
+          className={`absolute bottom-4 left-4 p-2.5 rounded-xl border shadow-lg backdrop-blur-md select-none z-10 text-[11px] font-mono flex flex-col gap-1.5 transition-colors ${
+            isLight ? 'bg-white/95 border-slate-200 text-slate-800' : 'bg-[#0b0e17]/95 border-white/[0.12] text-zinc-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3 text-[9px] uppercase tracking-wider font-bold text-zinc-400">
+            <span>Stack Diff Legend</span>
+            <span className="text-[10px] lowercase text-zinc-500">{diffStats.totalUniqueTechnologies} techs</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              onClick={() => onDiffFilterChange?.(filters.diffFilter === 'shared' ? 'all' : 'shared')}
+              className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 transition-all text-[10px] cursor-pointer ${
+                filters.diffFilter === 'shared'
+                  ? 'bg-emerald-500/25 border-emerald-400 text-emerald-300 font-bold'
+                  : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span>Shared ({diffStats.sharedCount})</span>
+            </button>
+
+            <button
+              onClick={() => onDiffFilterChange?.(filters.diffFilter === 'left_only' ? 'all' : 'left_only')}
+              className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 transition-all text-[10px] cursor-pointer ${
+                filters.diffFilter === 'left_only'
+                  ? 'bg-cyan-500/25 border-cyan-400 text-cyan-300 font-bold'
+                  : 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400 hover:bg-cyan-500/20'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-cyan-400" />
+              <span>A Only ({diffStats.leftOnlyCount})</span>
+            </button>
+
+            <button
+              onClick={() => onDiffFilterChange?.(filters.diffFilter === 'right_only' ? 'all' : 'right_only')}
+              className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 transition-all text-[10px] cursor-pointer ${
+                filters.diffFilter === 'right_only'
+                  ? 'bg-purple-500/25 border-purple-400 text-purple-300 font-bold'
+                  : 'bg-purple-500/10 border-purple-500/20 text-purple-400 hover:bg-purple-500/20'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-purple-400" />
+              <span>B Only ({diffStats.rightOnlyCount})</span>
+            </button>
+
+            <button
+              onClick={() => onDiffFilterChange?.(filters.diffFilter === 'drift' ? 'all' : 'drift')}
+              className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 transition-all text-[10px] cursor-pointer ${
+                filters.diffFilter === 'drift'
+                  ? 'bg-amber-500/25 border-amber-400 text-amber-300 font-bold'
+                  : 'bg-amber-500/10 border-amber-500/20 text-amber-400 hover:bg-amber-500/20'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              <span>Version Drift ({diffStats.versionDriftCount})</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

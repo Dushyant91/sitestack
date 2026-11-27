@@ -14,6 +14,7 @@ import {
   ArchitectureGraph,
   ArchitectureGraphNode,
 } from '../../engine/architecture/graph/types';
+import { NodeDiffMeta } from '../types';
 
 export interface CanvasInspectorProps {
   readonly node: ArchitectureGraphNode;
@@ -21,6 +22,7 @@ export interface CanvasInspectorProps {
   readonly onClose: () => void;
   readonly onSelectRelatedNode?: (nodeId: string) => void;
   readonly theme?: 'dark' | 'light';
+  readonly diffMeta?: NodeDiffMeta | null;
 }
 
 export const CanvasInspector: React.FC<CanvasInspectorProps> = ({
@@ -29,6 +31,7 @@ export const CanvasInspector: React.FC<CanvasInspectorProps> = ({
   onClose,
   onSelectRelatedNode,
   theme = 'dark',
+  diffMeta,
 }) => {
   const isLight = theme === 'light';
 
@@ -156,6 +159,75 @@ export const CanvasInspector: React.FC<CanvasInspectorProps> = ({
 
       {/* Body Content */}
       <div className="p-4 space-y-4">
+        {/* Comparison Dossier (Visual Stack Diff Mode) */}
+        {diffMeta && (
+          <div className={`p-3 rounded-xl border ${
+            diffMeta.versionChanged
+              ? (isLight ? 'bg-amber-50 border-amber-300' : 'bg-amber-500/10 border-amber-500/30')
+              : diffMeta.diffStatus === 'shared'
+              ? (isLight ? 'bg-emerald-50 border-emerald-300' : 'bg-emerald-500/10 border-emerald-500/30')
+              : diffMeta.diffStatus === 'left_only'
+              ? (isLight ? 'bg-cyan-50 border-cyan-300' : 'bg-cyan-500/10 border-cyan-500/30')
+              : (isLight ? 'bg-purple-50 border-purple-300' : 'bg-purple-500/10 border-purple-500/30')
+          }`}>
+            <div className="flex items-center justify-between mb-2">
+              <span className={`text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded ${
+                diffMeta.versionChanged
+                  ? (isLight ? 'bg-amber-200 text-amber-900' : 'bg-amber-500/20 text-amber-300')
+                  : diffMeta.diffStatus === 'shared'
+                  ? (isLight ? 'bg-emerald-200 text-emerald-900' : 'bg-emerald-500/20 text-emerald-300')
+                  : diffMeta.diffStatus === 'left_only'
+                  ? (isLight ? 'bg-cyan-200 text-cyan-900' : 'bg-cyan-500/20 text-cyan-300')
+                  : (isLight ? 'bg-purple-200 text-purple-900' : 'bg-purple-500/20 text-purple-300')
+              }`}>
+                {diffMeta.versionChanged
+                  ? 'VERSION DRIFT'
+                  : diffMeta.diffStatus === 'shared'
+                  ? 'SHARED IN BOTH SCANS'
+                  : diffMeta.diffStatus === 'left_only'
+                  ? `ONLY ON ${diffMeta.leftDomain}`
+                  : `ONLY ON ${diffMeta.rightDomain}`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs font-mono mt-2">
+              {/* Scan A */}
+              <div className={`p-2 rounded-lg border ${
+                diffMeta.diffStatus === 'right_only'
+                  ? (isLight ? 'bg-slate-100/60 border-slate-200 opacity-60' : 'bg-white/[0.02] border-white/[0.04] opacity-50')
+                  : (isLight ? 'bg-white border-cyan-200' : 'bg-cyan-950/20 border-cyan-500/25')
+              }`}>
+                <div className="text-[9px] font-bold text-cyan-400 truncate mb-1">
+                  {diffMeta.leftDomain}
+                </div>
+                <div className="text-[10px]">
+                  Version: <strong className={diffMeta.leftVersion ? (isLight ? 'text-slate-900' : 'text-white') : 'text-zinc-500 italic'}>{diffMeta.leftVersion || 'Undetected'}</strong>
+                </div>
+                <div className="text-[10px] text-zinc-400">
+                  {diffMeta.leftScore !== undefined ? `${diffMeta.leftScore}% (${diffMeta.leftTier})` : 'Absent'}
+                </div>
+              </div>
+
+              {/* Scan B */}
+              <div className={`p-2 rounded-lg border ${
+                diffMeta.diffStatus === 'left_only'
+                  ? (isLight ? 'bg-slate-100/60 border-slate-200 opacity-60' : 'bg-white/[0.02] border-white/[0.04] opacity-50')
+                  : (isLight ? 'bg-white border-purple-200' : 'bg-purple-950/20 border-purple-500/25')
+              }`}>
+                <div className="text-[9px] font-bold text-purple-400 truncate mb-1">
+                  {diffMeta.rightDomain}
+                </div>
+                <div className="text-[10px]">
+                  Version: <strong className={diffMeta.rightVersion ? (isLight ? 'text-slate-900' : 'text-white') : 'text-zinc-500 italic'}>{diffMeta.rightVersion || 'Undetected'}</strong>
+                </div>
+                <div className="text-[10px] text-zinc-400">
+                  {diffMeta.rightScore !== undefined ? `${diffMeta.rightScore}% (${diffMeta.rightTier})` : 'Absent'}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Confidence Tier & Evidence Standard */}
         <div className={`p-3 rounded-xl border flex items-center justify-between ${tierColors[node.confidenceTier]}`}>
           <div className="flex items-center gap-2">

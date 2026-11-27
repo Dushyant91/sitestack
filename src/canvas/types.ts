@@ -69,6 +69,28 @@ export interface CanvasViewport {
   readonly zoom: number;
 }
 
+export type VisualDiffFilter = 'all' | 'shared' | 'left_only' | 'right_only' | 'drift';
+
+export type VisualDiffStatus = 'shared' | 'left_only' | 'right_only';
+
+export interface NodeDiffMeta {
+  readonly id: string;
+  readonly name: string;
+  readonly category: string;
+  readonly diffStatus: VisualDiffStatus;
+  readonly versionChanged: boolean;
+  readonly leftVersion?: string;
+  readonly rightVersion?: string;
+  readonly leftScore?: number;
+  readonly rightScore?: number;
+  readonly leftTier?: string;
+  readonly rightTier?: string;
+  readonly leftDetectionType?: 'direct' | 'inferred';
+  readonly rightDetectionType?: 'direct' | 'inferred';
+  readonly leftDomain: string;
+  readonly rightDomain: string;
+}
+
 export interface CanvasFilterState {
   readonly searchQuery: string;
   readonly showDirect: boolean;
@@ -76,6 +98,7 @@ export interface CanvasFilterState {
   readonly showUnverified: boolean;
   readonly selectedClusterId: number | 'all';
   readonly selectedCategory: string | 'all';
+  readonly diffFilter?: VisualDiffFilter;
 }
 
 export interface CanvasState {

@@ -14,9 +14,11 @@ import {
 } from './types';
 import {
   getCanvasLaunchRecord,
+  getCanvasDiffLaunchRecord,
   getFallbackHistoryScan,
   CanvasTransferPayload,
 } from './transfer';
+import { buildVisualDiffGraph, VisualDiffGraphResult } from './diff';
 import { CanvasHeader } from './components/CanvasHeader';
 import { CanvasSidebar } from './components/CanvasSidebar';
 import { CanvasGraph } from './components/CanvasGraph';
@@ -29,17 +31,27 @@ export interface CanvasAppProps {
   readonly initialScanResult?: ScanResult;
   /** Optional pre-computed architecture graph */
   readonly initialGraph?: ArchitectureGraph;
+  /** Optional pre-loaded comparison scan results for visual diff testing */
+  readonly initialComparisonScans?: {
+    readonly scanA: ScanResult;
+    readonly scanB: ScanResult;
+  };
 }
 
 export const App: React.FC<CanvasAppProps> = ({
   initialScanResult,
   initialGraph,
+  initialComparisonScans,
 }) => {
   const [scanPayload, setScanPayload] = useState<CanvasTransferPayload | null>(null);
+  const [comparisonScans, setComparisonScans] = useState<{
+    readonly scanA: ScanResult;
+    readonly scanB: ScanResult;
+  } | null>(initialComparisonScans || null);
   const [historyFallbackScan, setHistoryFallbackScan] = useState<ScanResult | null>(
     initialScanResult || null
   );
-  const [isLoading, setIsLoading] = useState<boolean>(!initialScanResult && !initialGraph);
+  const [isLoading, setIsLoading] = useState<boolean>(!initialScanResult && !initialGraph && !initialComparisonScans);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isExpired, setIsExpired] = useState<boolean>(false);
   const [isHistoricalFallback, setIsHistoricalFallback] = useState<boolean>(false);
@@ -112,7 +124,7 @@ export const App: React.FC<CanvasAppProps> = ({
 
   // Hydrate scan transfer payload on mount
   useEffect(() => {
-    if (initialScanResult || initialGraph) {
+    if (initialScanResult || initialGraph || initialComparisonScans) {
       setIsLoading(false);
       return;
     }
@@ -126,9 +138,33 @@ export const App: React.FC<CanvasAppProps> = ({
 
       try {
         const params = new URLSearchParams(window.location.search);
+        const diffId = params.get('diffId');
         const launchId = params.get('launchId');
         const targetDomain = params.get('domain') || undefined;
 
+        // 1. Check for Visual Stack Diff transfer session
+        if (diffId) {
+          const diffPayload = await getCanvasDiffLaunchRecord(diffId);
+          if (!isMounted) return;
+
+          if (diffPayload) {
+            setComparisonScans({
+              scanA: diffPayload.scanA,
+              scanB: diffPayload.scanB,
+            });
+            setIsLoading(false);
+            return;
+          } else {
+            setIsExpired(true);
+            setErrorMessage(
+              'Visual stack diff session has expired (15m TTL) or was closed. Please re-open from the SiteStack extension popup.'
+            );
+            setIsLoading(false);
+            return;
+          }
+        }
+
+        // 2. Check for Single-scan transfer session
         if (launchId) {
           const payload = await getCanvasLaunchRecord(launchId);
           if (!isMounted) return;
@@ -179,11 +215,21 @@ export const App: React.FC<CanvasAppProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [initialScanResult, initialGraph]);
+  }, [initialScanResult, initialGraph, initialComparisonScans]);
 
-  // Compute Architecture Graph deterministically from active scan
+  // Compute Visual Stack Diff deterministically when comparing two scans
+  const visualDiff = useMemo<VisualDiffGraphResult | null>(() => {
+    if (!comparisonScans) return null;
+    return buildVisualDiffGraph(comparisonScans.scanA, comparisonScans.scanB);
+  }, [comparisonScans]);
+
+  // Compute Architecture Graph deterministically from active scan or comparison diff
   const graph = useMemo<ArchitectureGraph | null>(() => {
     if (initialGraph) return initialGraph;
+
+    if (visualDiff) {
+      return visualDiff.graph;
+    }
 
     if (scanPayload) {
       return buildArchitectureGraph({
@@ -204,11 +250,18 @@ export const App: React.FC<CanvasAppProps> = ({
     }
 
     return null;
-  }, [initialGraph, scanPayload, historyFallbackScan]);
+  }, [initialGraph, visualDiff, scanPayload, historyFallbackScan]);
 
-  const activeDomain = scanPayload?.domain || historyFallbackScan?.domain || graph?.domain || '';
-  const activeUrl = scanPayload?.url || historyFallbackScan?.url || graph?.url;
-  const activeTimestamp = scanPayload?.scanTimestamp || historyFallbackScan?.timestamp || graph?.timestamp;
+  const isComparisonMode = Boolean(comparisonScans && visualDiff);
+  const activeDomain = isComparisonMode
+    ? `${comparisonScans!.scanA.domain} vs ${comparisonScans!.scanB.domain}`
+    : scanPayload?.domain || historyFallbackScan?.domain || graph?.domain || '';
+  const activeUrl = isComparisonMode
+    ? undefined
+    : scanPayload?.url || historyFallbackScan?.url || graph?.url;
+  const activeTimestamp = isComparisonMode
+    ? Math.max(comparisonScans!.scanA.timestamp, comparisonScans!.scanB.timestamp)
+    : scanPayload?.scanTimestamp || historyFallbackScan?.timestamp || graph?.timestamp;
 
   const activeScanResult = useMemo<ScanResult | null>(() => {
     if (historyFallbackScan) return historyFallbackScan;
@@ -324,6 +377,14 @@ export const App: React.FC<CanvasAppProps> = ({
         onClose={handleClose}
         theme={theme}
         onToggleTheme={handleToggleTheme}
+        isComparisonMode={isComparisonMode}
+        domainA={comparisonScans?.scanA.domain}
+        domainB={comparisonScans?.scanB.domain}
+        timestampA={comparisonScans?.scanA.timestamp}
+        timestampB={comparisonScans?.scanB.timestamp}
+        diffStats={visualDiff?.stats}
+        diffFilter={filters.diffFilter}
+        onDiffFilterChange={(df) => setFilters((prev) => ({ ...prev, diffFilter: df }))}
       />
 
       {/* Prominent Historical Fallback Warning Banner */}
@@ -363,6 +424,10 @@ export const App: React.FC<CanvasAppProps> = ({
           onSelectNode={setSelectedNode}
           selectedNodeId={selectedNode?.id || null}
           theme={theme}
+          diffMetaMap={visualDiff?.diffMetaMap}
+          diffStats={visualDiff?.stats}
+          domainA={comparisonScans?.scanA.domain}
+          domainB={comparisonScans?.scanB.domain}
         />
 
         {/* Center SVG Interactive Canvas */}
@@ -374,6 +439,10 @@ export const App: React.FC<CanvasAppProps> = ({
           selectedNodeId={selectedNode?.id || null}
           onSelectNode={setSelectedNode}
           theme={theme}
+          diffMetaMap={visualDiff?.diffMetaMap}
+          diffResult={visualDiff?.diffResult}
+          diffStats={visualDiff?.stats}
+          onDiffFilterChange={(df) => setFilters((prev) => ({ ...prev, diffFilter: df }))}
         />
 
         {/* Right Inspection Dossier Panel */}
@@ -384,6 +453,7 @@ export const App: React.FC<CanvasAppProps> = ({
             onClose={() => setSelectedNode(null)}
             onSelectRelatedNode={handleSelectRelatedNode}
             theme={theme}
+            diffMeta={visualDiff?.diffMetaMap.get(selectedNode.id)}
           />
         )}
       </div>
