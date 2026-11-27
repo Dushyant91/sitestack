@@ -297,3 +297,10 @@ export function exportMultiScanToCsv(scanResults: ScanResult[], customFilename?:
   const dateStr = new Date().toISOString().slice(0, 10);
   triggerDownload(blob, customFilename || `sitestack-history-export-${dateStr}.csv`);
 }
+
+// Re-export stack comparison markdown formatting and export utilities
+export {
+  formatStackComparisonMarkdown,
+  downloadStackComparisonMarkdown,
+  copyStackComparisonMarkdown,
+} from './comparison';
