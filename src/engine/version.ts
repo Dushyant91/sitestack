@@ -74,18 +74,21 @@ export function classifyVersionMaturity(version?: string): VersionMaturity {
     return 'unknown';
   }
 
+  // SemVer 2.0 build metadata after '+' does not denote prerelease/development maturity
+  const coreWithoutBuild = trimmed.split('+')[0];
+
   // Check for development indicators (dev, devel, canary, nightly, snapshot, git)
-  if (/-(?:dev|devel|development|canary|nightly|snapshot|git)(?:[.-]|\d|$)/i.test(trimmed)) {
+  if (/-(?:dev|devel|development|canary|nightly|snapshot|git)(?:[.-]|\d|$)/i.test(coreWithoutBuild)) {
     return 'development';
   }
 
   // Check for prerelease indicators (alpha, beta, rc, preview, pre, next, ea)
-  if (/-(?:alpha|beta|rc|preview|pre|next|ea)(?:[.-]|\d|$)/i.test(trimmed)) {
+  if (/-(?:alpha|beta|rc|preview|pre|next|ea)(?:[.-]|\d|$)/i.test(coreWithoutBuild)) {
     return 'prerelease';
   }
 
   // Check for any other hyphen-delimited prerelease tag
-  if (/-\w+/i.test(trimmed)) {
+  if (/-\w+/i.test(coreWithoutBuild)) {
     return 'prerelease';
   }
 
@@ -116,7 +119,7 @@ export function extractVersion(
   }
 
   // 2. Try extracting from Meta tags (search all matching meta tags)
-  if (extractor.fromMeta) {
+  if (extractor.fromMeta && Array.isArray(signals.meta)) {
     const matchingMetas = signals.meta.filter(
       (m) => m.name?.toLowerCase() === extractor.fromMeta?.name.toLowerCase()
     );
@@ -132,7 +135,7 @@ export function extractVersion(
   }
 
   // 3. Try extracting from DOM elements
-  if (extractor.fromDom) {
+  if (extractor.fromDom && Array.isArray(signals.dom)) {
     const targetEl = signals.dom.find(
       (el) => el.selector === extractor.fromDom?.selector && el.attribute === extractor.fromDom?.attribute
     );
@@ -146,7 +149,7 @@ export function extractVersion(
   }
 
   // 4. Try extracting from Resource URLs
-  if (extractor.fromResource) {
+  if (extractor.fromResource && Array.isArray(signals.resources)) {
     // Pass 1: Try primary urlRegex (e.g. prioritized core runtime script)
     for (const url of signals.resources) {
       const match = url.match(extractor.fromResource.urlRegex);

@@ -13,6 +13,7 @@ import {
   renderTechnologyDetailPage,
   renderCategoriesPage,
   renderDocsPage,
+  renderPrivacyPolicyPage,
   renderNotFoundPage,
   generateSitemapXml,
   generateRobotsTxt,
@@ -55,6 +56,16 @@ export function buildStaticWebsite(targetDir?: string): BuildSummary {
   const docsDir = path.join(outputDir, 'docs');
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, 'index.html'), renderDocsPage(), 'utf-8');
+
+  // 4b. Render Dedicated Privacy Policy Page (/privacy-policy/ and /privacy/ clean route compatibility)
+  const privacyHtml = renderPrivacyPolicyPage();
+  const privacyPolicyDir = path.join(outputDir, 'privacy-policy');
+  fs.mkdirSync(privacyPolicyDir, { recursive: true });
+  fs.writeFileSync(path.join(privacyPolicyDir, 'index.html'), privacyHtml, 'utf-8');
+
+  const privacyShortDir = path.join(outputDir, 'privacy');
+  fs.mkdirSync(privacyShortDir, { recursive: true });
+  fs.writeFileSync(path.join(privacyShortDir, 'index.html'), privacyHtml, 'utf-8');
 
   // 5. Render All 80 Technology Detail Pages
   const techBaseDir = path.join(outputDir, 'technologies');
@@ -108,9 +119,9 @@ export function buildStaticWebsite(targetDir?: string): BuildSummary {
 
   const summary: BuildSummary = {
     outputDir,
-    totalPages: techPageCount + 4,
+    totalPages: techPageCount + 5,
     technologyPages: techPageCount,
-    staticPages: ['/', '/catalog', '/categories', '/docs'],
+    staticPages: ['/', '/catalog', '/categories', '/docs', '/privacy-policy/'],
     sitemapGenerated: true,
     robotsGenerated: true,
     cssPresent,

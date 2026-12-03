@@ -1,3 +1,5 @@
+import { normalizeScanUrl } from '../../shared/url';
+
 export function formatRelativeTime(timestamp: number): string {
   if (!timestamp) return 'Just now';
   const diffSec = Math.floor((Date.now() - timestamp) / 1000);
@@ -22,5 +24,24 @@ export function formatDomain(urlOrDomain: string): string {
     return url.hostname;
   } catch {
     return urlOrDomain.replace(/^https?:\/\//i, '').split('/')[0];
+  }
+}
+
+/**
+ * Extracts a sanitized non-root route path (pathname + safe query) from a URL.
+ * Returns '' for root paths ('/'), empty strings, or unparseable URLs.
+ */
+export function formatRoutePath(rawUrl?: string): string {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const cleanUrl = normalizeScanUrl(rawUrl);
+  if (!cleanUrl || (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://'))) {
+    return '';
+  }
+  try {
+    const parsed = new URL(cleanUrl);
+    const route = `${parsed.pathname}${parsed.search}`;
+    return route === '/' ? '' : route;
+  } catch {
+    return '';
   }
 }

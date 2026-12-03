@@ -237,10 +237,13 @@ export async function saveScanToStorage(scanResult: ScanResult): Promise<void> {
     const existing = await getScanHistory();
 
     const targetDomainKey = getDomainKey(sanitized.domain || sanitized.url);
+    const targetNormalizedUrl = normalizeScanUrl(sanitized.url);
 
-    // Check for duplicate recent scan (same domain within RESCAN_DUPLICATE_THRESHOLD_MS or identical tech list)
+    // Check for duplicate recent scan on the SAME route URL (within 60s, or identical stack within 5m).
+    // Distinct SPA routes on the same domain (e.g. /pricing vs /checkout) are preserved separately.
     const duplicateIndex = existing.findIndex((entry) => {
       if (getDomainKey(entry.domain || entry.url) !== targetDomainKey) return false;
+      if (normalizeScanUrl(entry.url) !== targetNormalizedUrl) return false;
       const timeDiff = Math.abs(sanitized.timestamp - entry.timestamp);
       if (timeDiff < RESCAN_DUPLICATE_THRESHOLD_MS) return true;
 

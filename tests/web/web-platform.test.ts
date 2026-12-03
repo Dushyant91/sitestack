@@ -9,6 +9,7 @@ import {
   renderTechnologyDetailPage,
   renderCategoriesPage,
   renderDocsPage,
+  renderPrivacyPolicyPage,
   generateSitemapXml,
   generateRobotsTxt,
   CHROME_WEB_STORE_EXTENSION_ID,
@@ -170,13 +171,31 @@ describe('SiteStack Stage 4.3: Public Web Platform & Catalog Suite', () => {
       expect(html).toContain('DeclarativeEvaluator');
       expect(html).toContain('Frequently Asked Questions');
     });
+
+    it('2.8. renders dedicated privacy policy page from docs/PRIVACY.md and links it in footer', () => {
+      const html = renderPrivacyPolicyPage();
+      expect(html).toContain('<!DOCTYPE html>');
+      expect(html).toContain('SiteStack Privacy Policy');
+      expect(html).toContain('activeTab');
+      expect(html).toContain('scripting');
+      expect(html).toContain('storage');
+      expect(html).toContain('sitestack_history');
+      expect(html).toContain('Multi-Layer URL Sanitization');
+      expect(html).toContain('chrome.storage.local');
+      expect(html).toContain('/assets/style.css');
+      expect(html).not.toContain('cdn.tailwindcss.com');
+      expect(html).toContain('href="/privacy-policy/"');
+
+      const landingHtml = renderLandingPage();
+      expect(landingHtml).toContain('href="/privacy-policy/"');
+    });
   });
 
   // =========================================================================
   // 3. SITEMAP & ROBOTS GENERATION
   // =========================================================================
   describe('3. SEO Sitemap & Robots Generation', () => {
-    it('3.1. generates sitemap.xml covering all 84 pages (4 main + 80 technologies)', () => {
+    it('3.1. generates sitemap.xml covering all 85 pages (5 main + 80 technologies)', () => {
       const sitemap = generateSitemapXml();
       expect(sitemap).toContain('<?xml version="1.0" encoding="UTF-8"?>');
       expect(sitemap).toContain('<urlset');
@@ -184,11 +203,12 @@ describe('SiteStack Stage 4.3: Public Web Platform & Catalog Suite', () => {
       expect(sitemap).toContain('<loc>https://sitestack.dev/catalog</loc>');
       expect(sitemap).toContain('<loc>https://sitestack.dev/categories</loc>');
       expect(sitemap).toContain('<loc>https://sitestack.dev/docs</loc>');
+      expect(sitemap).toContain('<loc>https://sitestack.dev/privacy-policy/</loc>');
       expect(sitemap).toContain('<loc>https://sitestack.dev/technologies/react</loc>');
       expect(sitemap).toContain('<loc>https://sitestack.dev/technologies/wordpress</loc>');
 
       const urlCount = (sitemap.match(/<url>/g) || []).length;
-      expect(urlCount).toBe(84);
+      expect(urlCount).toBe(85);
     });
 
     it('3.2. generates robots.txt referencing sitemap', () => {
@@ -207,7 +227,7 @@ describe('SiteStack Stage 4.3: Public Web Platform & Catalog Suite', () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sitestack-web-build-'));
       try {
         const summary = buildStaticWebsite(tempDir);
-        expect(summary.totalPages).toBe(84);
+        expect(summary.totalPages).toBe(85);
         expect(summary.technologyPages).toBe(80);
         expect(summary.sitemapGenerated).toBe(true);
         expect(summary.robotsGenerated).toBe(true);
@@ -217,6 +237,8 @@ describe('SiteStack Stage 4.3: Public Web Platform & Catalog Suite', () => {
         expect(fs.existsSync(path.join(tempDir, 'catalog', 'index.html'))).toBe(true);
         expect(fs.existsSync(path.join(tempDir, 'categories', 'index.html'))).toBe(true);
         expect(fs.existsSync(path.join(tempDir, 'docs', 'index.html'))).toBe(true);
+        expect(fs.existsSync(path.join(tempDir, 'privacy-policy', 'index.html'))).toBe(true);
+        expect(fs.existsSync(path.join(tempDir, 'privacy', 'index.html'))).toBe(true);
         expect(fs.existsSync(path.join(tempDir, 'sitemap.xml'))).toBe(true);
         expect(fs.existsSync(path.join(tempDir, 'robots.txt'))).toBe(true);
         expect(fs.existsSync(path.join(tempDir, 'technologies', 'react', 'index.html'))).toBe(true);

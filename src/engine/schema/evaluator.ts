@@ -205,15 +205,12 @@ export function evaluateNormalizedEvidence(
     const rawScore = Math.round(baseWeightSum * corroborationBonus);
     let confidenceScore = Math.min(100, rawScore);
 
-    // Apply rule-level score ceiling if specified and no server header corroboration is present
+    // Apply rule-level score ceiling if specified
     if (
       typeof def.scoringPolicy.maxConfidenceScore === 'number' &&
       confidenceScore > def.scoringPolicy.maxConfidenceScore
     ) {
-      const hasServerCorroboration = matchedEvidence.some((e) => e.type === 'header');
-      if (!hasServerCorroboration) {
-        confidenceScore = def.scoringPolicy.maxConfidenceScore;
-      }
+      confidenceScore = def.scoringPolicy.maxConfidenceScore;
     }
 
     // Apply weak-authoritative protection when explicitly opted in by technology definition policy
@@ -235,6 +232,14 @@ export function evaluateNormalizedEvidence(
       if (authScore < minAuthScore) {
         confidenceScore = Math.min(confidenceScore, def.scoringPolicy.weakAuthoritativeCeiling);
       }
+    }
+
+    // Suppress technology when policy forbids detection from an uncorroborated single weak scope (e.g. telemetry globals only)
+    if (
+      def.scoringPolicy.suppressIfOnlyClaimScope &&
+      matchedEvidence.every((e) => e.claimScope === def.scoringPolicy.suppressIfOnlyClaimScope)
+    ) {
+      continue;
     }
 
     // If score is below noise floor (30), suppress it
@@ -281,11 +286,21 @@ export function evaluateNormalizedEvidence(
       confidenceReason = `High confidence (Direct): Corroborated across ${distinctClasses.length} independent signal classes (${distinctClasses.join(', ')}). Reliable proof of active execution.`;
     } else if (confidenceTier === 'medium') {
       const primary = matchedEvidence[0]?.source || 'primary signal';
+      const isTelemetryOnlyInfra =
+        def.category === 'infrastructure' &&
+        matchedEvidence.length > 0 &&
+        matchedEvidence.every((e) => e.role === 'telemetry' || e.claimScope === 'telemetry_integration');
+
       if (
         def.scoringPolicy.requireAuthoritativeScopeForHigh &&
         rawScore >= SCORE_HIGH_THRESHOLD
       ) {
         confidenceReason = `Medium confidence (Direct): Verified by ${primary}, but capped at ${def.scoringPolicy.weakAuthoritativeCeiling} pts because ${def.scoringPolicy.scopeRestrictionReason}`;
+      } else if (isTelemetryOnlyInfra) {
+        const telemetryCaveat =
+          def.scoringPolicy?.scopeRestrictionReason ||
+          'Indicates client-side telemetry or service integration, not confirmed server infrastructure hosting.';
+        confidenceReason = `Medium confidence (Direct): Verified by ${primary} telemetry signals without server hosting headers. ${telemetryCaveat}`;
       } else {
         confidenceReason = `Medium confidence (Direct): Verified by ${primary}, but lacks multi-class corroboration to confirm full installation.`;
       }
@@ -312,7 +327,9 @@ export function evaluateNormalizedEvidence(
       const hasNonAuthoritativeAssetScope = matchedEvidence.some(
         (e) =>
           e.claimScope === 'asset_delivery' &&
-          def.scoringPolicy.authoritativeScope === 'runtime_execution'
+          (def.scoringPolicy.authoritativeScope === 'runtime_execution' ||
+            (typeof def.scoringPolicy.maxConfidenceScore === 'number' &&
+              def.scoringPolicy.maxConfidenceScore <= 49))
       );
 
       if (
@@ -447,7 +464,15 @@ export function resolveRelationships(
               (ev.type === 'dom' && ev.source.includes('[data-v-app]'))
             );
           }
-          if (impliedId === 'react' && (detected.id === 'nextjs' || detected.id === 'remix' || detected.id === 'docusaurus')) {
+          if (
+            impliedId === 'react' &&
+            (detected.id === 'nextjs' ||
+              detected.id === 'remix' ||
+              detected.id === 'docusaurus' ||
+              detected.id === 'gatsby' ||
+              detected.id === 'mui' ||
+              detected.id === 'chakra-ui')
+          ) {
             return (
               (ev.type === 'global' && ev.source === 'window.React') ||
               (ev.type === 'dom' && ev.source.includes('[data-reactroot]'))
@@ -492,6 +517,11 @@ export function resolveRelationships(
           impliedScore = rel.calibration.parentLowInferredScore;
         }
 
+        // Preserve stronger existing inferred attribution if multiple parents imply the same dependency
+        if (existing && existing.isInferred && impliedScore <= existing.confidenceScore) {
+          continue;
+        }
+
         const tier = getConfidenceTier(impliedScore);
         const preservedDirect = existing ? existing.evidence.filter((e) => e.type !== 'inferred') : [];
         const primaryDirect = preservedDirect[0]?.source;
@@ -522,6 +552,7 @@ export function resolveRelationships(
           name: targetDef.name,
           category: targetDef.category,
           version: existing?.version,
+          versionMaturity: existing?.versionMaturity,
           confidenceScore: impliedScore,
           confidenceTier: tier,
           detectionType: 'inferred',

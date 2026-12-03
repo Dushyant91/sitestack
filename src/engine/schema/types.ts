@@ -212,6 +212,7 @@ export interface ClaimScopeScoringPolicy {
   scopeRestrictionReason: string;
   authoritativeHeaderFingerprintIds?: string[];
   requireAuthoritativeScopeForHigh?: boolean;
+  suppressIfOnlyClaimScope?: ClaimScope;
 }
 
 // ---------------------------------------------------------------------------

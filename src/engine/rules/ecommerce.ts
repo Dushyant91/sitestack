@@ -22,8 +22,9 @@ export const ecommerceRules: TechRule[] = [
       ],
       resources: [
         { urlRegex: /cdn\.shopify\.com\/s\/files\//i, weight: 30 },
-        { urlRegex: /cdn\.shopify\.com\/shopifycloud\//i, weight: 30 },
+        { urlRegex: /(?:cdn\.shopify\.com\/|\/cdn\/)shopifycloud\//i, weight: 30 },
         { urlRegex: /monorail-edge\.shopifysvc\.com/i, weight: 30 },
+        { urlRegex: /\/\.well-known\/shopify\//i, weight: 30 },
       ],
       dom: [
         { selector: 'input[name="shopify-digital-wallet"]', weight: 35 },
@@ -49,6 +50,8 @@ export const ecommerceRules: TechRule[] = [
       dom: [
         { selector: 'body.woocommerce', weight: 45 },
         { selector: 'body.woocommerce-page', weight: 45 },
+        { selector: 'body.woocommerce-js', weight: 45 },
+        { selector: 'body.woocommerce-active', weight: 40 },
         { selector: '.woocommerce', weight: 35 },
       ],
       meta: [
@@ -60,7 +63,7 @@ export const ecommerceRules: TechRule[] = [
       ],
       resources: [
         { urlRegex: /\/plugins\/woocommerce\//i, weight: 40 },
-        { urlRegex: /woocommerce(?:\.min)?\.js/i, weight: 35 },
+        { urlRegex: /(?:^|\/)woocommerce(?:\.min)?\.js(?:\?|#|$)/i, weight: 35 },
       ],
     },
     versionExtraction: {

@@ -25,7 +25,7 @@ import {
   exportMultiScanToJson,
   exportMultiScanToCsv,
 } from '../utils/export';
-import { formatRelativeTime } from '../utils/formatters';
+import { formatRelativeTime, formatRoutePath } from '../utils/formatters';
 import { StackComparisonModal } from './diff/StackComparisonModal';
 import { StackTimelineModal } from './timeline/StackTimelineModal';
 import { useEscapeKey } from '../hooks/useEscapeKey';
@@ -402,6 +402,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
           filteredHistory.map((scan) => {
             const scanKey = String(scan.id || scan.timestamp);
             const isSelected = selectedIds.has(scanKey);
+            const routePath = formatRoutePath(scan.url);
 
             return (
               <div
@@ -431,10 +432,18 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   </button>
 
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="text-xs font-bold text-white group-hover:text-indigo-300 transition-colors truncate">
                         {scan.domain || scan.url}
                       </span>
+                      {routePath && (
+                        <span
+                          className="text-[10px] font-mono text-zinc-400 truncate max-w-[115px] shrink-0"
+                          title={`${scan.domain || ''}${routePath}`}
+                        >
+                          {routePath}
+                        </span>
+                      )}
                       <ExternalLink className="w-2.5 h-2.5 text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-zinc-400 font-mono">

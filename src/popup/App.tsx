@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Play, List, Network, Maximize2 } from 'lucide-react';
 import { useScanner } from './hooks/useScanner';
 import { SiteStackLogo } from './components/SiteStackLogo';
@@ -12,12 +12,14 @@ import { EmptyState } from './components/EmptyState';
 import { ErrorState } from './components/ErrorState';
 import { FooterActions } from './components/FooterActions';
 import { HistoryModal } from './components/HistoryModal';
+import { EvidenceDetailView } from './components/EvidenceDetailView';
 import { ArchitectureFlowView } from './components/architecture';
 import { buildArchitectureGraph } from '../engine/architecture/graph';
-import { ScanResult } from '../engine/types';
+import { DetectedTechnology, ScanResult } from '../engine/types';
 import { ScanSnapshot } from '../../packages/contracts/src/types';
 import { snapshotToStoredRecord } from '../extension/storage/history';
 import { createCanvasLaunchRecord } from '../canvas/transfer';
+import { formatRoutePath } from './utils/formatters';
 
 /**
  * Safely extracts a human-readable domain or display label from any scan record
@@ -47,6 +49,7 @@ export const App: React.FC = () => {
     error,
     isCached,
     isScanned,
+    activeUrl,
     activeDomain,
     triggerScan,
     clearActiveScan,
@@ -57,9 +60,16 @@ export const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
   const [historyOverrideScan, setHistoryOverrideScan] = useState<ScanResult | null>(null);
+  const [selectedTech, setSelectedTech] = useState<DetectedTechnology | null>(null);
 
   // Active scan to display (either live result or user selected history item)
   const activeScan = historyOverrideScan || result;
+
+  // Compact sanitized non-root route path for SPA route clarity
+  const activeRoutePath = useMemo(() => {
+    const targetUrl = historyOverrideScan ? historyOverrideScan.url : activeUrl;
+    return formatRoutePath(targetUrl);
+  }, [historyOverrideScan, activeUrl]);
 
   // In-memory deterministic architecture graph computed from active scan
   const architectureGraph = useMemo(() => {
@@ -127,8 +137,21 @@ export const App: React.FC = () => {
     return list;
   }, [activeScan, activeCategory, searchQuery]);
 
+  // Guard against stuck category filters or stale evidence detail view when scans/routes change
+  useEffect(() => {
+    if (activeCategory !== 'all' && categoryCounts[activeCategory] === 0) {
+      setActiveCategory('all');
+    }
+  }, [activeCategory, categoryCounts]);
+
+  useEffect(() => {
+    setSelectedTech(null);
+  }, [activeScan?.url, activeScan?.timestamp, error]);
+
   const handleRescan = () => {
+    setSelectedTech(null);
     setHistoryOverrideScan(null);
+    setActiveCategory('all');
     triggerScan(true);
   };
 
@@ -137,6 +160,7 @@ export const App: React.FC = () => {
     const normalized: ScanResult = s.schemaVersion === '3.0.0'
       ? snapshotToStoredRecord(scan as ScanSnapshot)
       : (scan as ScanResult);
+    setSelectedTech(null);
     setHistoryOverrideScan(normalized);
     setActiveCategory('all');
     setSearchQuery('');
@@ -184,14 +208,22 @@ export const App: React.FC = () => {
       {/* Top Header */}
       <Header
         domain={historyOverrideScan ? getScanDisplayDomain(historyOverrideScan) : activeDomain}
+        routePath={activeRoutePath}
         isCached={isCached && !historyOverrideScan}
         isScanned={Boolean(historyOverrideScan || isScanned)}
         timestamp={activeScan?.timestamp}
         isLoading={isLoading}
         isHistoryMode={Boolean(historyOverrideScan)}
-        onExitHistoryMode={() => setHistoryOverrideScan(null)}
+        onExitHistoryMode={() => {
+          setSelectedTech(null);
+          setHistoryOverrideScan(null);
+          setActiveCategory('all');
+        }}
         onRescan={handleRescan}
-        onOpenHistory={() => setIsHistoryOpen(true)}
+        onOpenHistory={() => {
+          setSelectedTech(null);
+          setIsHistoryOpen(true);
+        }}
       />
 
       {/* Historical Report Banner */}
@@ -221,8 +253,8 @@ export const App: React.FC = () => {
           <SiteStackLogo size={48} showGlow={true} className="shadow-xl" />
           <div>
             <h3 className="text-sm font-bold text-white mb-1">Ready to Inspect Stack</h3>
-            <p className="text-[11px] text-zinc-400 max-w-[270px] leading-relaxed mx-auto">
-              Analyze <span className="text-zinc-200 font-mono font-medium">{activeDomain || 'this website'}</span> to inspect frontend frameworks, CMS, analytics, and dependencies.
+            <p className="text-[11px] text-zinc-400 max-w-[270px] leading-relaxed mx-auto break-all">
+              Analyze <span className="text-zinc-200 font-mono font-medium">{activeDomain || 'this website'}{activeRoutePath}</span> to inspect frontend frameworks, CMS, analytics, and dependencies.
             </p>
           </div>
 
@@ -330,16 +362,24 @@ export const App: React.FC = () => {
               {/* Scrollable Technology Cards List */}
               <div className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
                 {activeScan.technologies.length === 0 ? (
-                  <EmptyState />
+                  <EmptyState onRescan={!historyOverrideScan ? handleRescan : undefined} />
                 ) : filteredTechnologies.length === 0 ? (
                   <EmptyState
                     isSearchEmpty={true}
-                    searchQuery={searchQuery}
-                    onClearSearch={() => setSearchQuery('')}
+                    searchQuery={searchQuery || activeCategory}
+                    onClearSearch={() => {
+                      setSearchQuery('');
+                      setActiveCategory('all');
+                    }}
                   />
                 ) : (
                   filteredTechnologies.map((tech) => (
-                    <TechCard key={tech.id} technology={tech} />
+                    <TechCard
+                      key={tech.id}
+                      technology={tech}
+                      onInspectEvidence={setSelectedTech}
+                      isSelected={selectedTech?.id === tech.id}
+                    />
                   ))
                 )}
               </div>
@@ -364,6 +404,14 @@ export const App: React.FC = () => {
         scanResult={activeScan}
         disabled={isLoading || Boolean(error) || (!isScanned && !historyOverrideScan)}
       />
+
+      {/* Dedicated Evidence Dossier Overlay */}
+      {selectedTech && (
+        <EvidenceDetailView
+          technology={selectedTech}
+          onClose={() => setSelectedTech(null)}
+        />
+      )}
 
       {/* Scan History Slide-over Drawer */}
       {isHistoryOpen && (

@@ -15,6 +15,7 @@ export function generateSitemapXml(): string {
     { loc: `${baseUrl}/catalog`, priority: '0.9', changefreq: 'daily' },
     { loc: `${baseUrl}/categories`, priority: '0.8', changefreq: 'weekly' },
     { loc: `${baseUrl}/docs`, priority: '0.8', changefreq: 'monthly' },
+    { loc: `${baseUrl}/privacy-policy/`, priority: '0.8', changefreq: 'monthly' },
   ];
 
   const techRoutes = technologies.map((t) => ({

@@ -20,10 +20,11 @@ export const frameworkRules: TechRule[] = [
         { selector: 'script#__NEXT_DATA__', weight: 40 },
         { selector: 'meta[name="next-head-count"]', weight: 35 },
         { selector: 'link[href*="/_next/static/"]', weight: 35 },
+        { selector: 'link[data-precedence="next"]', weight: 35 },
       ],
       resources: [
-        { urlRegex: /\/_next\/static\/chunks\//i, weight: 35 },
-        { urlRegex: /\/_next\/static\/css\//i, weight: 30 },
+        { urlRegex: /\/_next\/static\/(?:immutable\/)?chunks\//i, weight: 35 },
+        { urlRegex: /\/_next\/static\/(?:immutable\/)?css\//i, weight: 30 },
       ],
     },
     versionExtraction: {

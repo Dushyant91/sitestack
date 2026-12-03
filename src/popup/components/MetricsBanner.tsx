@@ -53,6 +53,16 @@ export const MetricsBanner: React.FC<MetricsBannerProps> = ({ stats, inferredCou
               {stats.medium} Med
             </button>
           )}
+          {stats.low > 0 && (
+            <button
+              onClick={() => setShowGuide(true)}
+              className="flex items-center gap-1 text-zinc-300 font-medium bg-zinc-700/25 hover:bg-zinc-700/40 px-1.5 py-0.5 rounded border border-zinc-600/35 transition-colors cursor-pointer"
+              title="Low confidence detections (30-49 pts). Isolated or telemetry signals — click to learn how scores work."
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+              {stats.low} Low
+            </button>
+          )}
           {inferredCount > 0 && (
             <button
               onClick={() => setShowGuide(true)}

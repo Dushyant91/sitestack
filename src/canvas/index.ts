@@ -13,4 +13,5 @@ export * from './components/CanvasInspector';
 export * from './components/CanvasEmptyState';
 export * from './components/CanvasExportMenu';
 export * from './export';
+export * from './theme-hydration';
 export * from './App';

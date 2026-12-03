@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.0] - 2026-12-02
+
+### Added
+- **Architecture Flow & Interactive Canvas:** Added in-popup dependency hierarchy view (`Architecture`) and full-screen interactive Architecture Canvas (`canvas.html`) with evidence filtering, node navigation, and SVG/PNG/JSON exports.
+- **Stack Comparison & Timeline:** Added side-by-side Stack Comparison (`Drift`, `Shared`, `A Only`, `B Only`, Markdown diff, and Visual Diff) and chronological Stack Timeline in History.
+- **Dedicated Evidence Detail View & Developer Exports:** Replaced crowded inline dossier expansion with compact technology cards (`View Evidence (N)` / `Why Inferred`) opening a scrollable detail view (`EvidenceDetailView`), plus `Report` (HTML) and `SVG` footer exports and the `Low` confidence pill in `MetricsBanner`.
+- **Network Layer Probe & 80-Technology Catalog:** Added `network-probe.js` for resource and same-origin `serverTiming` signal harvesting and expanded the curated catalog to 80 technologies with calibrated confidence and telemetry scope disclaimers.
+- **Dedicated Web Privacy Policy Route:** Added `/privacy-policy/` (and `/privacy/`) static web pages derived from `docs/PRIVACY.md` with footer navigation and sitemap inclusion.
+
+### Changed
+- **Release & Popup Version Alignment:** Aligned manifest and package versions to `1.2.0` (`Header` and `FooterActions` display `v1.2`) while keeping minimal permissions (`activeTab`, `scripting`, `storage`).
+- **CSP-Compliant Canvas Theme Hydration:** Moved Canvas dark/light initialization from inline HTML script in `canvas.html` to bundled module `src/canvas/theme-hydration.ts`.
+- **Release Packaging Script:** Updated `scripts/package-stable.ps1` to output `release/sitestack-v1.2.0-stable.zip`, include `network-probe.js`, `canvas.html`, and all referenced runtime assets, exclude source maps, and verify all manifest/HTML references.
+
+### Fixed
+- **SPA Route Synchronization & History Preservation:** Kept mounted popup state synchronized across soft SPA navigations and tab switches, formatted sanitized route paths in Header/Ready/History views, and prevented same-domain SPA route scans from overwriting distinct paths within 60s.
+- **Filter & Empty-State Edge Cases:** Automatically reset stale category filters when a rescan no longer contains the active category and wired `Rescan` in live zero-detection states.
+
+---
+
 ## [1.1.1] - 2026-11-21
 
 ### Changed

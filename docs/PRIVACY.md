@@ -56,21 +56,15 @@ When a scan is triggered, SiteStack gathers passive structural signals from the 
 
 ### What SiteStack Inspects
 
-1. **Window Globals Allowlist (44 Properties):** Checks for the presence of specific vendor objects in the page execution context against a static allowlist of 44 identifiers:
-   - *CMS & Storefront:* `wp`, `_wpemojiSettings`, `Shopify`, `ShopifyAnalytics`, `BOOMR`, `Webflow`, `wixBiSession`, `wixPerformanceMeasurements`.
-   - *Frameworks & Routing:* `__NEXT_DATA__`, `__next_f`, `__next_p`, `next`, `React`, `__REACT_DEVTOOLS_GLOBAL_HOOK__`, `Vue`, `__VUE__`, `__VUE_DEVTOOLS_GLOBAL_HOOK__`, `__VP_HASH_MAP__`, `__VITEPRESS__`, `ng`, `getAllAngularRootElements`.
-   - *Libraries:* `jQuery`, `$`, `bootstrap`.
-   - *Analytics & Marketing:* `gtag`, `gaGlobal`, `google_tag_data`, `google_tag_manager`, `dataLayer`, `hj`, `_hjSettings`, `fbq`, `_fbq`, `_hsq`, `HubSpotConversations`, `Intercom`, `intercomSettings`.
-   - *Ecommerce & Payments:* `woocommerce_params`, `wc_cart_fragments_params`, `Stripe`, `Razorpay`.
-   - *Infrastructure:* `__cfRLUnblockHandlers`, `va`, `si`.
-2. **Structural DOM Selectors (27 Selectors):** Tests for static root mount points, framework scripts, and container elements (e.g., `#__next`, `script#__NEXT_DATA__`, `[data-reactroot]`, `[ng-version]`, `app-root`, `[data-v-app]`, `body.woocommerce`, `html[data-wf-page]`). One selector (`input[name="shopify-digital-wallet"]`) tests purely for element presence to detect the Shopify wallet container; its value or form state is never read. The Angular selector (`[ng-version]`) reads the attribute value to parse the framework version string.
+1. **Window Globals Allowlist (95 Properties):** Checks for the presence of specific vendor objects in the page execution context against a static, read-only allowlist of 95 identifiers spanning SiteStack's 80-technology catalog (frameworks, CMS, ecommerce, libraries, analytics, marketing, payments, auth/security, and infrastructure), returning strictly bounded presence or version strings (never raw application state or PII).
+2. **Structural DOM Selectors (93 Selectors):** Tests for static root mount points, framework scripts, and container elements across supported technologies (e.g., `#__next`, `script#__NEXT_DATA__`, `[data-reactroot]`, `[ng-version]`, `app-root`, `[data-v-app]`, `div#__docusaurus`, `body.woocommerce`, `html[data-wf-page]`). One selector (`input[name="shopify-digital-wallet"]`) tests purely for element presence to detect the Shopify wallet container; its value or form state is never read. Safe bounded framework version attributes (such as Angular `ng-version` and Qwik `q:version`) are truncated and parsed strictly for software versions.
 3. **Targeted Style & Class Inspection:**
    - Queries `<style>` tag text content strictly for framework signatures (`--tw-`, `--tw-ring-offset-shadow`, `[data-v-]`).
-   - Samples the `class` attribute of the first 30 elements of `body, body *` against 5 Tailwind CSS utility regex patterns.
+   - Samples the `class` attribute of the first 30 elements of `body, body *` against bounded Tailwind CSS utility regex patterns, and samples up to 20 elements matching `[class*="svelte-"]` for standalone compiled hash tokens.
    - Inspects attribute names on root elements (`#app`, `[id="__nuxt"]`, `[data-v-app]`) for `data-v-` scoped component markers.
 4. **Meta Tags:** Reads `<meta name="...">` and `<meta property="...">` tags (e.g., `generator`) to extract platform identifiers and software versions.
-5. **ResourceTiming Asset URLs:** Queries `performance.getEntriesByType('resource')` for static script and stylesheet filenames (e.g., `/_next/static/`, `bootstrap.min.css`). The scraped resource list is hard-capped at 350 items (<15 KB payload) to prevent memory overhead.
-6. **Active Tab URL & Status:** Reads `window.location.href` to identify the scanned website domain and detect browser-generated connection error pages.
+5. **ResourceTiming Asset URLs & Protocols:** Queries browser `performance.getEntriesByType('resource')` (and `PerformanceNavigationTiming`) for prioritized script, stylesheet, and beacon filenames along with protocol metrics and same-origin `serverTiming` entries. Collected resource URLs are sanitized and bounded (up to 600 prioritized entries in `network-probe.ts`, or up to 350 entries in isolated fallback). Cross-origin `serverTiming` entries are discarded.
+6. **Active Tab URL & Status:** Reads `window.location.href` to validate HTTP/HTTPS scope, identify the inspected domain/route, and detect browser-generated connection error pages (`chrome-error://`, `#main-frame-error`).
 
 ### What SiteStack NEVER Inspects
 
@@ -78,7 +72,7 @@ When a scan is triggered, SiteStack gathers passive structural signals from the 
 - **Credentials & Authentication:** Passwords, API keys, bearer tokens, and session credentials are never read or captured.
 - **Personal Information:** User names, email addresses, phone numbers, and physical addresses are never queried or stored.
 - **Client Storage:** `localStorage`, `sessionStorage`, `document.cookie`, and `indexedDB` of websites are never accessed.
-- **Network Headers & Payloads:** HTTP request and response headers, POST bodies, and WebSocket frames are not captured or stored.
+- **Raw HTTP Network Traffic & Payloads:** SiteStack never uses `webRequest` to intercept HTTP request/response headers, POST bodies, or WebSocket frames. (Only standard same-origin `serverTiming` timing tokens exposed via browser Performance APIs are read in-memory.)
 
 ---
 
@@ -100,7 +94,8 @@ To ensure sensitive parameters are never persisted or exported, SiteStack applie
 
 ## 5. Local Data Storage & History
 
-- **Persistent Storage (`chrome.storage.local`):** Scan history is saved strictly to `chrome.storage.local` within your browser's sandboxed extension profile under the key `sitestack_history`. Bounded by an LRU (Least Recently Used) cache capped at 50 scans, preventing unbounded storage growth.
-- **Session Cache (`chrome.storage.session`):** Temporary scan associations linking `tabId` to `ScanResult` are stored under `sitestack_tab_scans` in ephemeral session storage. This data is never written to persistent disk and is automatically cleared when the browser session ends.
-- **Data Boundaries:** Scan results, URLs, and history never leave your browser sandbox programmatically. The sole mechanism by which data exits the browser is when you **manually trigger a file export** (CSV or JSON) to your local file system.
-- **User Control:** You can view, search, export, or clear your complete scan history at any time through the extension popup.
+- **Persistent History (`chrome.storage.local`):** Scan history is saved strictly to `chrome.storage.local` within your browser's sandboxed extension profile under the key `sitestack_history`, bounded by an LRU (Least Recently Used) cache capped at 50 scans.
+- **Temporary Canvas Transfer Records (`chrome.storage.local`):** When you explicitly open the full-screen Architecture Canvas or Stack Diff view, a temporary launch payload (`sitestack_canvas_transfer_*` / `sitestack_canvas_diff_*`, capped at 20 records with a 15-minute expiration TTL) passes the selected scan locally to `canvas.html`.
+- **Session Cache (`chrome.storage.session`):** Temporary scan associations linking `tabId` and normalized route URL to `ScanResult` are stored under `sitestack_tab_scans` in ephemeral session storage. This data is never written to persistent disk and is cleared when the browser session ends or when the tab reloads or navigates to another route.
+- **Data Boundaries & Exports:** Scan results, URLs, and history never leave your browser sandbox automatically. Data leaves the extension only when you **manually trigger a local export** (JSON, CSV, standalone HTML report, SVG topology, or Canvas PNG) or **explicitly click an external link** (such as vendor documentation or pre-filled GitHub feedback/misdetection forms containing at most the technology name/ID, never visited URLs or page contents).
+- **User Control:** You can view, search, compare, export, or clear your complete scan history at any time through the extension popup.

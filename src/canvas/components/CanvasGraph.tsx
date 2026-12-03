@@ -112,34 +112,46 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
     setIsPanning(false);
   }, []);
 
-  // Zoom interaction via mouse wheel centered at cursor
-  const handleWheel = useCallback(
-    (e: React.WheelEvent) => {
+  const viewportRef = useRef(viewport);
+  viewportRef.current = viewport;
+
+  // Zoom interaction via native non-passive mouse wheel centered at cursor
+  // Explicitly uses { passive: false } to allow e.preventDefault() without browser passive listener violations
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const rect = containerRef.current?.getBoundingClientRect();
+      const rect = container.getBoundingClientRect();
       if (!rect) return;
 
+      const currentViewport = viewportRef.current;
       const cursorX = e.clientX - rect.left;
       const cursorY = e.clientY - rect.top;
 
       const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
       const newZoom = Math.min(
         CANVAS_MAX_ZOOM,
-        Math.max(CANVAS_MIN_ZOOM, viewport.zoom * zoomFactor)
+        Math.max(CANVAS_MIN_ZOOM, currentViewport.zoom * zoomFactor)
       );
 
       // Adjust pan so the point under cursor remains invariant
-      const newPanX = cursorX - ((cursorX - viewport.panX) / viewport.zoom) * newZoom;
-      const newPanY = cursorY - ((cursorY - viewport.panY) / viewport.zoom) * newZoom;
+      const newPanX = cursorX - ((cursorX - currentViewport.panX) / currentViewport.zoom) * newZoom;
+      const newPanY = cursorY - ((cursorY - currentViewport.panY) / currentViewport.zoom) * newZoom;
 
       onViewportChange({
         panX: newPanX,
         panY: newPanY,
         zoom: newZoom,
       });
-    },
-    [viewport, onViewportChange]
-  );
+    };
+
+    container.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', onWheel);
+    };
+  }, [onViewportChange]);
 
   // Fit to screen helper
   const fitToScreen = useCallback(() => {
@@ -219,7 +231,6 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-      onWheel={handleWheel}
       className={`flex-1 relative overflow-hidden transition-colors duration-200 ${
         isLight ? 'bg-slate-50' : 'bg-[#07090e]'
       } ${

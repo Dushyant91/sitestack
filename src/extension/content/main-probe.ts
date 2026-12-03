@@ -25,6 +25,12 @@ export function harvestMainSignals(): Record<string, unknown> {
     'Webflow',
     'wixBiSession',
     'wixPerformanceMeasurements',
+    'Drupal',
+    'drupalSettings',
+    'Static',
+    'Y',
+    'Joomla',
+    'storyblok',
 
     // Frameworks
     '__NEXT_DATA__',
@@ -38,6 +44,18 @@ export function harvestMainSignals(): Record<string, unknown> {
     '__VUE_DEVTOOLS_GLOBAL_HOOK__',
     '__VP_HASH_MAP__',
     '__VITEPRESS__',
+    '__NUXT__',
+    '__SVELTE__',
+    '__remixContext',
+    '__remixManifest',
+    '__reactRouterManifest',
+    'Alpine',
+    '_$HY',
+    '__SOLID_DEVTOOLS_GLOBAL_HOOK__',
+    'qc',
+    'Ember',
+    'Em',
+    '___gatsby',
     'ng',
     'getAllAngularRootElements',
 
@@ -45,6 +63,21 @@ export function harvestMainSignals(): Record<string, unknown> {
     'jQuery',
     '$',
     'bootstrap',
+    'htmx',
+    '__PREACT_DEVTOOLS__',
+    'litHtmlVersions',
+    'litElementVersions',
+    'THREE',
+    'lucide',
+    'FontAwesome',
+    'Prism',
+    'hljs',
+    'Swiper',
+    'gsap',
+    'TweenMax',
+    'Chart',
+    '_',
+    'lodash',
 
     // Analytics
     'gtag',
@@ -54,6 +87,13 @@ export function harvestMainSignals(): Record<string, unknown> {
     'dataLayer',
     'hj',
     '_hjSettings',
+    'mixpanel',
+    'amplitude',
+    'posthog',
+    '__SENTRY__',
+    'Sentry',
+    'analytics',
+    'DD_RUM',
 
     // Marketing
     'fbq',
@@ -66,13 +106,24 @@ export function harvestMainSignals(): Record<string, unknown> {
     // Ecommerce & Payments
     'woocommerce_params',
     'wc_cart_fragments_params',
+    'Mage',
+    'BCData',
+    'stencilBootstrap',
+    'prestashop',
+    'Snipcart',
     'Stripe',
     'Razorpay',
+    'paypal',
+    'Klarna',
+    'asyncKlarnaElements',
 
     // Infrastructure
     '__cfRLUnblockHandlers',
+    '_cf_chl_opt',
     'va',
     'si',
+    'Clerk',
+    'grecaptcha',
   ];
 
   for (const key of APPROVED_GLOBAL_ALLOWLIST) {
@@ -119,8 +170,62 @@ export function harvestMainSignals(): Record<string, unknown> {
           result[key] = { chunkMap: true };
         } else if (key === '__VITEPRESS__') {
           result[key] = true;
-        } else if (key === '__VUE_DEVTOOLS_GLOBAL_HOOK__') {
+        } else if (key === '__NUXT__') {
+          const serverRendered = (val as Record<string, unknown>).serverRendered;
+          const config = (val as Record<string, unknown>).config;
+          result[key] = {
+            detected: true,
+            serverRendered: typeof serverRendered === 'boolean' ? serverRendered : undefined,
+            hasConfig: Boolean(config && typeof config === 'object'),
+          };
+        } else if (key === '__VUE_DEVTOOLS_GLOBAL_HOOK__' || key === '__SVELTE__') {
           result[key] = { active: true };
+        } else if (key === 'Static') {
+          const ctx = (val as Record<string, unknown>).SQUARESPACE_CONTEXT;
+          if (ctx !== undefined && ctx !== null) {
+            result[key] = { SQUARESPACE_CONTEXT: true };
+          }
+        } else if (key === 'Y') {
+          const sq = (val as Record<string, unknown>).Squarespace;
+          if (sq !== undefined && sq !== null) {
+            result[key] = { Squarespace: true };
+          }
+        } else if (key === 'analytics') {
+          const obj = val as Record<string, unknown>;
+          const ver = typeof obj.VERSION === 'string' ? obj.VERSION.slice(0, 32) : undefined;
+          const hasMethods = Array.isArray(obj.methods);
+          if (ver !== undefined || hasMethods) {
+            result[key] = {
+              VERSION: ver,
+              methods: hasMethods ? true : undefined,
+            };
+          }
+        } else if (key === '_') {
+          const ver = (val as Record<string, unknown>).VERSION;
+          if (typeof ver === 'string' && ver.length > 0) {
+            result[key] = { VERSION: ver.slice(0, 32) };
+          }
+        } else if (key === 'litHtmlVersions' || key === 'litElementVersions') {
+          if (Array.isArray(val) && typeof val[0] === 'string') {
+            result[key] = [val[0].slice(0, 32)];
+          }
+        } else if (key === 'Ember') {
+          const ver = (val as Record<string, unknown>).VERSION;
+          result[key] = { VERSION: typeof ver === 'string' ? ver.slice(0, 32) : undefined };
+        } else if (key === 'Sentry') {
+          const ver = (val as Record<string, unknown>).SDK_VERSION;
+          result[key] = { SDK_VERSION: typeof ver === 'string' ? ver.slice(0, 32) : undefined };
+        } else if (key === 'DD_RUM' || key === 'Clerk' || key === 'FontAwesome' || key === 'gsap' || key === 'Chart') {
+          const ver = (val as Record<string, unknown>).version;
+          result[key] = { version: typeof ver === 'string' ? ver.slice(0, 32) : undefined };
+        } else if (key === 'hljs') {
+          const ver = (val as Record<string, unknown>).versionString;
+          result[key] = { versionString: typeof ver === 'string' ? ver.slice(0, 32) : undefined };
+        } else if (key === 'THREE') {
+          const rev = (val as Record<string, unknown>).REVISION;
+          result[key] = {
+            REVISION: typeof rev === 'string' || typeof rev === 'number' ? String(rev).slice(0, 16) : undefined,
+          };
         } else if (key === '__NEXT_DATA__') {
           const buildId = (val as Record<string, unknown>).buildId;
           const page = (val as Record<string, unknown>).page;

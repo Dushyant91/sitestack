@@ -489,6 +489,7 @@ export function compileProbeExecutionPlan(
   }>>();
 
   const resourceFingerprints: CompiledResourceFingerprint[] = [];
+  const headersMap = new Map<string, Array<CompiledHeaderFingerprint>>();
 
   // 3. Process each technology definition and fingerprint
   for (const def of definitions) {
@@ -668,7 +669,23 @@ export function compileProbeExecutionPlan(
         }
 
         case 'header': {
-          // Dormant in v1.1.1 runtime
+          const lowerName = fp.headerName.toLowerCase();
+          let list = headersMap.get(lowerName);
+          if (!list) {
+            list = [];
+            headersMap.set(lowerName, list);
+          }
+          list.push({
+            fingerprintId: fp.id,
+            headerName: lowerName,
+            operator: fp.operator,
+            expectedValue: fp.expectedValue,
+            regex: fp.regex,
+            baseWeight: fp.weight,
+            role: fp.role,
+            claimScope: fp.claimScope,
+            collectorId: fp.collectorId,
+          });
           break;
         }
       }
@@ -724,6 +741,13 @@ export function compileProbeExecutionPlan(
     }))
     .sort((a, b) => sortAsc(a.signatureId, b.signatureId));
 
+  const compiledHeaders: CompiledHeaderTarget[] = Array.from(headersMap.entries())
+    .map(([headerName, fps]) => ({
+      headerName,
+      fingerprints: fps.sort((a, b) => sortAsc(a.fingerprintId, b.fingerprintId)),
+    }))
+    .sort((a, b) => sortAsc(a.headerName, b.headerName));
+
   const sortedResourceFingerprints = resourceFingerprints.sort((a, b) =>
     sortAsc(a.fingerprintId, b.fingerprintId)
   );
@@ -738,12 +762,13 @@ export function compileProbeExecutionPlan(
     cssNeedles: compiledCssNeedles,
     htmlSignatures: compiledSignatures,
     resources: {
-      maxLimit: 350,
+      maxLimit: 600,
       fingerprints: sortedResourceFingerprints,
       tokenIndex,
       unindexedIndices,
     },
-    maxResourceLimit: 350,
+    maxResourceLimit: 600,
+    headers: compiledHeaders.length > 0 ? compiledHeaders : undefined,
   };
 }
 
@@ -800,6 +825,7 @@ export function compileLegacyProbeExecutionPlan(rules: TechRule[]): ProbeExecuti
   }>>();
 
   const resourceFingerprints: CompiledResourceFingerprint[] = [];
+  const headersMap = new Map<string, Array<CompiledHeaderFingerprint>>();
 
   for (const rule of rules) {
     // 1. Globals
@@ -971,6 +997,28 @@ export function compileLegacyProbeExecutionPlan(rules: TechRule[]): ProbeExecuti
         });
       }
     }
+
+    // 5. Headers
+    if (rule.signals.headers) {
+      for (const h of rule.signals.headers) {
+        const lowerName = h.name.toLowerCase();
+        let list = headersMap.get(lowerName);
+        if (!list) {
+          list = [];
+          headersMap.set(lowerName, list);
+        }
+        list.push({
+          fingerprintId: `${rule.id}:header:${lowerName}`,
+          headerName: lowerName,
+          operator: 'regex',
+          regex: { pattern: h.valueRegex.source, flags: h.valueRegex.flags },
+          baseWeight: h.weight,
+          role: 'direct',
+          claimScope: 'hosting_infrastructure',
+          collectorId: 'collector:background:header',
+        });
+      }
+    }
   }
 
   // Deterministically sort everything
@@ -1022,6 +1070,13 @@ export function compileLegacyProbeExecutionPlan(rules: TechRule[]): ProbeExecuti
     }))
     .sort((a, b) => sortAsc(a.signatureId, b.signatureId));
 
+  const compiledHeaders: CompiledHeaderTarget[] = Array.from(headersMap.entries())
+    .map(([headerName, fps]) => ({
+      headerName,
+      fingerprints: fps.sort((a, b) => sortAsc(a.fingerprintId, b.fingerprintId)),
+    }))
+    .sort((a, b) => sortAsc(a.headerName, b.headerName));
+
   const sortedResourceFingerprints = resourceFingerprints.sort((a, b) =>
     sortAsc(a.fingerprintId, b.fingerprintId)
   );
@@ -1036,12 +1091,13 @@ export function compileLegacyProbeExecutionPlan(rules: TechRule[]): ProbeExecuti
     cssNeedles: compiledCssNeedles,
     htmlSignatures: compiledSignatures,
     resources: {
-      maxLimit: 350,
+      maxLimit: 600,
       fingerprints: sortedResourceFingerprints,
       tokenIndex,
       unindexedIndices,
     },
-    maxResourceLimit: 350,
+    maxResourceLimit: 600,
+    headers: compiledHeaders.length > 0 ? compiledHeaders : undefined,
   };
 }
 

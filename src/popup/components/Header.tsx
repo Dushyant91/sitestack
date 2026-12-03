@@ -5,6 +5,7 @@ import { SiteStackLogo } from './SiteStackLogo';
 
 interface HeaderProps {
   domain: string;
+  routePath?: string;
   isCached: boolean;
   isScanned?: boolean;
   timestamp?: number;
@@ -17,6 +18,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   domain,
+  routePath,
   isCached,
   isScanned = false,
   timestamp,
@@ -41,13 +43,14 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             ) : (
               <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-medium bg-white/[0.05] text-zinc-400 border border-white/[0.08]">
-                v1.1
+                v1.2
               </span>
             )}
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono truncate">
-            <span className="truncate">
+            <span className="truncate" title={routePath ? `${domain}${routePath}` : domain}>
               {domain || (isScanned || isHistoryMode ? 'Website' : 'Ready to scan')}
+              {routePath && <span className="text-zinc-500">{routePath}</span>}
             </span>
             {(isCached || isHistoryMode) && timestamp && (
               <span className="text-[9px] text-zinc-500 shrink-0">
