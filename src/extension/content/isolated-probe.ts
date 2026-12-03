@@ -7,6 +7,14 @@ export interface IsolatedProbePayload {
   resources: string[];
   isErrorPage?: boolean;
   errorCode?: string;
+  protocols?: string[];
+  serverTimings?: {
+    name: string;
+    description?: string;
+    duration?: number;
+    sourceUrl?: string;
+    entryType?: 'navigation' | 'resource';
+  }[];
 }
 
 /**
@@ -81,6 +89,7 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
     'script#__NEXT_DATA__',
     'meta[name="next-head-count"]',
     'link[href*="/_next/static/"]',
+    'link[data-precedence="next"]',
     '[data-reactroot]',
     '[data-reactid]',
     '[data-react-checksum]',
@@ -90,15 +99,80 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
     '[ng-app]',
     '[ng-server-context]',
     '[data-v-app]',
+    '#__nuxt',
+    'script#__NUXT_DATA__',
+    'html[data-n-head]',
+    '[data-sveltekit-preload-data]',
+    '[data-sveltekit-preload-code]',
+    'script[data-sveltekit-fetched]',
+    'div#__docusaurus',
+    'nav[class*="navbar--fixed-top"]',
+    'astro-island',
+    'link[href*="/_astro/"]',
+    'script[src*="/build/_shared/chunk-"]',
+    'div#___gatsby',
+    'div#gatsby-focus-wrapper',
+    '[x-data]',
+    '[x-init]',
+    '[hx-get]',
+    '[hx-post]',
+    '[hx-target]',
+    'meta[name="generator"][content*="Hugo"]',
+    'link[type="application/atom+xml"][title*="Jekyll"]',
+    'meta[name="generator"][content*="Eleventy"]',
+    '[q\\:container]',
+    '[q\\:key]',
+    '[q\\:version]',
+    '[q\\:container][q\\:city]',
+    '[data-solid-start]',
+    '[data-preact-root]',
+    '[data-preact]',
+    '.ember-view',
+    '.ember-application',
+    '[data-stencil-build]',
+    '#ghost-portal-root',
+    'html[data-authenticated-account]',
     'body.woocommerce',
     'body.woocommerce-page',
+    'body.woocommerce-js',
+    'body.woocommerce-active',
     '.woocommerce',
     'html[data-wf-page]',
     'html[data-wf-site]',
     'link[rel*="https://api.w.org/"]',
     'link[rel="EditURI"][type="application/rsd+xml"]',
+    'link[rel="EditURI"][type="application/rsd+xml"][href*="xmlrpc.php"]',
     'link[href*="bootstrap"]',
     'input[name="shopify-digital-wallet"]',
+    'script[type="text/x-magento-init"]',
+    '[data-mage-init]',
+    'form[action*="index.php?route="], a[href*="index.php?route="]',
+    '.paypal-button, .paypal-buttons-context-iframe',
+    'klarna-placement, [data-key="klarna-placement"]',
+    '#posthog-toolbar, [data-posthog-survey]',
+    '#snipcart',
+    'button.snipcart-add-item',
+    'div.cl-rootBox',
+    '[data-clerk-component]',
+    '.g-recaptcha',
+    'svg.lucide',
+    '[data-lucide]',
+    'svg.svg-inline--fa',
+    'pre[class*="language-"] > code[class*="language-"]',
+    'code.hljs',
+    '.swiper, .swiper-container',
+    '.swiper-wrapper > .swiper-slide',
+    'style[data-emotion]',
+    'style[data-emotion-css]',
+    'style[data-styled]',
+    'style[data-styled-version]',
+    'style[data-styled-components]',
+    '[class*="MuiButton-root"]',
+    '[class*="MuiBox-root"]',
+    'style[data-mui-color-scheme]',
+    '.chakra-ui-light, .chakra-ui-dark',
+    '[class*="chakra-button"]',
+    'style[data-chakra-theme]',
     'iframe[src*="js.stripe.com"]',
     'script[src*="js.stripe.com"]',
     'iframe[src*="checkout.razorpay.com"]',
@@ -140,6 +214,18 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
         if (selector === '[ng-version]') {
           attribute = 'ng-version';
           value = el.getAttribute('ng-version') || undefined;
+        } else if (selector === '[data-sveltekit-preload-data]') {
+          attribute = 'data-sveltekit-preload-data';
+          const rawAttr = el.getAttribute('data-sveltekit-preload-data');
+          value = rawAttr !== null ? (rawAttr.length > 0 ? rawAttr.slice(0, 40) : 'present') : undefined;
+        } else if (selector === '[data-sveltekit-preload-code]') {
+          attribute = 'data-sveltekit-preload-code';
+          const rawAttr = el.getAttribute('data-sveltekit-preload-code');
+          value = rawAttr !== null ? (rawAttr.length > 0 ? rawAttr.slice(0, 40) : 'present') : undefined;
+        } else if (selector === '[q\\:version]') {
+          attribute = 'q:version';
+          const rawAttr = el.getAttribute('q:version');
+          value = rawAttr && rawAttr.length > 0 ? rawAttr.slice(0, 40) : undefined;
         }
 
         dom.push({
@@ -150,21 +236,69 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
       }
     }
 
-    // Check for Tailwind CSS custom property signatures in stylesheets
+    // Check for Tailwind CSS and Vue custom property/directive signatures in stylesheets (inline and accessible styleSheets)
     try {
-      const styleTags = document.querySelectorAll('style');
-      styleTags.forEach((st) => {
-        const text = st.textContent || '';
-        if (text.includes('--tw-')) {
+      let hasTw = false;
+      let hasTwRing = false;
+      let hasTwV4Theme = false;
+      let hasTwV4Tokens = false;
+      let hasVueScoped = false;
+
+      const checkCssText = (text: string) => {
+        if (!text) return;
+        if (!hasTw && text.includes('--tw-')) {
+          hasTw = true;
           dom.push({ selector: 'style:has-text(--tw-)' });
         }
-        if (text.includes('--tw-ring-offset-shadow')) {
+        if (!hasTwRing && text.includes('--tw-ring-offset-shadow')) {
+          hasTwRing = true;
           dom.push({ selector: 'style:has-text(--tw-ring-offset-shadow)' });
         }
-        if (/\[data-v-[a-f0-9]+\]/i.test(text)) {
+        if (!hasTwV4Theme && text.includes('@layer theme')) {
+          hasTwV4Theme = true;
+          dom.push({ selector: 'style:has-text(@layer theme)' });
+        }
+        if (!hasTwV4Tokens && text.includes('--default-font-family')) {
+          hasTwV4Tokens = true;
+          dom.push({ selector: 'style:has-text(--default-font-family)' });
+        }
+        if (!hasVueScoped && /\[data-v-[a-f0-9]+\]/i.test(text)) {
+          hasVueScoped = true;
           dom.push({ selector: 'style:has-text([data-v-])' });
         }
+      };
+
+      // 1. Inspect inline <style> tags
+      const styleTags = document.querySelectorAll('style');
+      styleTags.forEach((st) => {
+        checkCssText(st.textContent || '');
       });
+
+      // 2. Safely inspect accessible document.styleSheets (same-origin linked stylesheets)
+      if (typeof document !== 'undefined' && document.styleSheets) {
+        const maxSheets = Math.min(document.styleSheets.length, 10);
+        for (let i = 0; i < maxSheets; i++) {
+          if (hasTw && hasTwRing && hasTwV4Theme && hasTwV4Tokens && hasVueScoped) {
+            break;
+          }
+          const sheet = document.styleSheets[i];
+          try {
+            const rules = sheet.cssRules;
+            if (rules) {
+              const maxRules = Math.min(rules.length, 30);
+              for (let j = 0; j < maxRules; j++) {
+                const rule = rules[j];
+                if (rule && typeof rule.cssText === 'string') {
+                  checkCssText(rule.cssText);
+                }
+              }
+            }
+          } catch {
+            // Cross-origin CSSStyleSheet.cssRules throws SecurityError (DOMException)
+            // Silently ignore to preserve sandbox security and performance
+          }
+        }
+      }
     } catch {
       // Ignore stylesheet security restrictions
     }
@@ -226,27 +360,142 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
     } catch {
       // Graceful fallback
     }
+
+    // Check for Svelte compiler-generated scoped CSS classes (bounded sample, no arbitrary class leakage)
+    try {
+      const svelteCandidates = Array.from(document.querySelectorAll('[class*="svelte-"]')).slice(0, 20);
+      const svelteHashRegex =
+        /(?:^|\s)(svelte-(?!(?:button|header|footer|navbar|banner|active|slider|styles|widget|custom)\b)[a-z0-9]{6,8})(?=$|\s)/i;
+
+      for (const el of svelteCandidates) {
+        const cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || '');
+        const match = cls.match(svelteHashRegex);
+        if (match && match[1]) {
+          dom.push({
+            selector: '[class*="svelte-"]',
+            attribute: 'class',
+            value: match[1],
+          });
+          break;
+        }
+      }
+    } catch {
+      // Graceful fallback
+    }
   } catch {
     // Graceful fallback
   }
 
-  // 3. Harvest ResourceTiming Asset URLs
+  // 3. Harvest ResourceTiming Asset URLs & DOM Network Resources (Prioritized, max 600 items)
   const resources: string[] = [];
-  try {
-    if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
-      const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-      const seenUrls = new Set<string>();
+  const protocols: string[] = [];
+  const serverTimings: {
+    name: string;
+    description?: string;
+    duration?: number;
+    sourceUrl?: string;
+    entryType?: 'navigation' | 'resource';
+  }[] = [];
 
-      for (const entry of entries) {
-        const name = entry.name;
-        // Ignore data: and blob: URIs
-        if (name && !name.startsWith('data:') && !name.startsWith('blob:') && !seenUrls.has(name)) {
-          seenUrls.add(name);
-          resources.push(name);
-          // Bound resource list to 350 max to keep memory overhead < 15KB
-          if (resources.length >= 350) break;
+  try {
+    const seenUrls = new Set<string>();
+    const priorityItems: { url: string; priority: number }[] = [];
+
+    // Helper: determine priority (1: script, 2: css, 3: fetch/beacon, 4: frame, 5: other)
+    const getPriority = (u: string, initiator?: string) => {
+      const lower = u.toLowerCase().split('?')[0];
+      if (initiator === 'script' || lower.endsWith('.js') || lower.endsWith('.mjs') || lower.includes('/chunk') || lower.includes('/_next/') || lower.includes('/_nuxt/')) return 1;
+      if (initiator === 'css' || initiator === 'link' || lower.endsWith('.css')) return 2;
+      if (initiator === 'fetch' || initiator === 'xmlhttprequest' || initiator === 'beacon' || lower.includes('/api/')) return 3;
+      if (initiator === 'subdocument' || initiator === 'iframe') return 4;
+      return 5;
+    };
+
+    if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+      if (typeof performance.setResourceTimingBufferSize === 'function') {
+        try {
+          performance.setResourceTimingBufferSize(600);
+        } catch {
+          // Graceful fallback if buffer size cannot be modified
         }
       }
+      const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+      for (const entry of entries) {
+        const name = entry.name;
+        if (name && !name.startsWith('data:') && !name.startsWith('blob:') && !seenUrls.has(name)) {
+          seenUrls.add(name);
+          priorityItems.push({ url: name, priority: getPriority(name, entry.initiatorType) });
+          if (entry.nextHopProtocol && !protocols.includes(entry.nextHopProtocol)) {
+            protocols.push(entry.nextHopProtocol);
+          }
+          if (Array.isArray(entry.serverTiming)) {
+            const safeResourceSource = name.split('?')[0];
+            for (const st of entry.serverTiming) {
+              if (st && st.name) {
+                serverTimings.push({
+                  name: st.name,
+                  description: st.description || undefined,
+                  duration: typeof st.duration === 'number' ? st.duration : undefined,
+                  sourceUrl: safeResourceSource,
+                  entryType: 'resource',
+                });
+              }
+            }
+          }
+        }
+      }
+
+      // Check navigation timing for main document serverTiming and protocol
+      const navEntries = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+      if (navEntries.length > 0) {
+        const nav = navEntries[0];
+        if (nav.nextHopProtocol && !protocols.includes(nav.nextHopProtocol)) {
+          protocols.push(nav.nextHopProtocol);
+        }
+        if (Array.isArray(nav.serverTiming)) {
+          const safeNavSource = url.split('?')[0];
+          for (const st of nav.serverTiming) {
+            if (st && st.name) {
+              serverTimings.push({
+                name: st.name,
+                description: st.description || undefined,
+                duration: typeof st.duration === 'number' ? st.duration : undefined,
+                sourceUrl: safeNavSource,
+                entryType: 'navigation',
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // Also harvest DOM scripts and links that might not be in ResourceTiming
+    if (typeof document !== 'undefined') {
+      const domScripts = document.querySelectorAll('script[src]');
+      for (let s = 0; s < Math.min(domScripts.length, 600); s++) {
+        const src = (domScripts[s] as HTMLScriptElement).src;
+        if (src && !src.startsWith('data:') && !src.startsWith('blob:') && !seenUrls.has(src)) {
+          seenUrls.add(src);
+          priorityItems.push({ url: src, priority: 1 });
+        }
+      }
+
+      const domLinks = document.querySelectorAll('link[href]');
+      for (let l = 0; l < Math.min(domLinks.length, 300); l++) {
+        const href = (domLinks[l] as HTMLLinkElement).href;
+        if (href && !href.startsWith('data:') && !href.startsWith('blob:') && !seenUrls.has(href)) {
+          seenUrls.add(href);
+          const rel = ((domLinks[l] as HTMLLinkElement).rel || '').toLowerCase();
+          priorityItems.push({ url: href, priority: rel === 'stylesheet' ? 2 : 4 });
+        }
+      }
+    }
+
+    // Sort by priority and cap at 600 items
+    priorityItems.sort((a, b) => a.priority - b.priority);
+    const maxEntries = Math.min(priorityItems.length, 600);
+    for (let i = 0; i < maxEntries; i++) {
+      resources.push(priorityItems[i].url);
     }
   } catch {
     // ResourceTiming disabled or unavailable
@@ -257,6 +506,8 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
     meta,
     dom,
     resources,
+    protocols: protocols.length > 0 ? protocols : undefined,
+    serverTimings: serverTimings.length > 0 ? serverTimings : undefined,
   };
 }
 

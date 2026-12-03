@@ -1,4 +1,5 @@
 import { evaluateSignals } from '../../engine/evaluator';
+import { DEFINITIONS_BY_ID } from '../../engine/schema/definitions';
 import { HarvestedSignals, ScanResult } from '../../engine/types';
 import {
   ExtensionRequestMessage,
@@ -8,6 +9,7 @@ import {
 } from '../../shared/messages';
 import { harvestIsolatedSignals, IsolatedProbePayload } from '../content/isolated-probe';
 import { harvestMainSignals } from '../content/main-probe';
+import { harvestNetworkSignals, NetworkProbePayload } from '../content/network-probe';
 import {
   saveScanToStorage,
   getCachedScan,
@@ -18,6 +20,137 @@ import {
   cleanupLegacyLocalTabScans,
   normalizeScanUrl,
 } from '../storage/history';
+
+export interface ServerTimingInput {
+  name: string;
+  description?: string;
+  duration?: number;
+  sourceUrl?: string;
+  entryType?: 'navigation' | 'resource';
+}
+
+export interface DerivedServerTimingEntry {
+  token: string;
+  entryType: 'navigation' | 'resource';
+  pathname: string;
+}
+
+/**
+ * Derives a same-origin `server-timing` header string from Performance API entries.
+ * Cross-origin PerformanceResourceTiming entries are excluded to prevent third-party
+ * CDNs or widgets from misattributing hosting infrastructure to the scanned site.
+ */
+export function deriveSameOriginServerTimingHeader(
+  serverTimings: ServerTimingInput[] | undefined,
+  pageUrl: string
+): { headerValue: string; entries: DerivedServerTimingEntry[] } {
+  if (!Array.isArray(serverTimings) || serverTimings.length === 0) {
+    return { headerValue: '', entries: [] };
+  }
+
+  let pageOrigin = '';
+  try {
+    pageOrigin = new URL(pageUrl).origin;
+  } catch {
+    return { headerValue: '', entries: [] };
+  }
+
+  // Order main-document navigation entries before same-origin resource entries
+  const ordered = [...serverTimings].sort((a, b) => {
+    const aNav = a.entryType === 'navigation' || a.sourceUrl === pageUrl ? 0 : 1;
+    const bNav = b.entryType === 'navigation' || b.sourceUrl === pageUrl ? 0 : 1;
+    return aNav - bNav;
+  });
+
+  const seenTokens = new Set<string>();
+  const entries: DerivedServerTimingEntry[] = [];
+
+  for (const st of ordered) {
+    if (!st || !st.name) continue;
+
+    let entryPathname = '/';
+    if (st.sourceUrl) {
+      try {
+        const parsed = new URL(st.sourceUrl, pageOrigin);
+        if (parsed.origin !== pageOrigin) {
+          continue;
+        }
+        entryPathname = parsed.pathname || '/';
+      } catch {
+        continue;
+      }
+    } else if (st.entryType === 'resource') {
+      continue;
+    }
+
+    const desc = st.description ? ` (${st.description})` : '';
+    const token = `${st.name}${desc}`;
+    if (seenTokens.has(token)) continue;
+    seenTokens.add(token);
+
+    const resolvedType: 'navigation' | 'resource' =
+      st.entryType === 'navigation'
+        ? 'navigation'
+        : st.entryType === 'resource'
+          ? 'resource'
+          : st.sourceUrl && st.sourceUrl !== pageUrl
+            ? 'resource'
+            : 'navigation';
+
+    entries.push({
+      token,
+      entryType: resolvedType,
+      pathname: entryPathname,
+    });
+  }
+
+  return {
+    headerValue: entries.map((e) => e.token).join(', '),
+    entries,
+  };
+}
+
+/**
+ * Annotates `header: server-timing` evidence with its exact Performance API source
+ * (`PerformanceNavigationTiming` or same-origin `PerformanceResourceTiming` path)
+ * without fabricating raw HTTP headers or exposing full URLs/query parameters.
+ */
+export function enrichServerTimingProvenance(
+  scanResult: ScanResult,
+  entries: DerivedServerTimingEntry[]
+): void {
+  if (!entries || entries.length === 0) return;
+
+  for (const tech of scanResult.technologies) {
+    const def = DEFINITIONS_BY_ID.get(tech.id);
+    const serverTimingFp = def?.fingerprints.find(
+      (f): f is Extract<typeof f, { kind: 'header' }> =>
+        f.kind === 'header' && f.headerName?.toLowerCase() === 'server-timing'
+    );
+    let fpRegex: RegExp | undefined;
+    if (serverTimingFp?.regex) {
+      try {
+        fpRegex = new RegExp(serverTimingFp.regex.pattern, serverTimingFp.regex.flags);
+      } catch {
+        fpRegex = undefined;
+      }
+    }
+
+    for (const ev of tech.evidence) {
+      if (ev.type === 'header' && ev.source === 'header: server-timing') {
+        const matchedEntry =
+          (fpRegex ? entries.find((e) => fpRegex.test(e.token)) : undefined) || entries[0];
+        if (!matchedEntry) continue;
+
+        const provenance =
+          matchedEntry.entryType === 'resource'
+            ? `PerformanceResourceTiming ${matchedEntry.pathname}`
+            : 'PerformanceNavigationTiming';
+        ev.matchedValue = `${matchedEntry.token} (${provenance})`.slice(0, 110);
+      }
+    }
+  }
+}
 
 /**
  * Tracks tabs currently being scanned to avoid race conditions
@@ -158,17 +291,53 @@ export async function performTabScan(
       console.warn('[SiteStack ServiceWorker] MAIN-world probe notice:', mainErr);
     }
 
-    // 3. Assemble Harvested Signals
+    // 3. Execute Network Layer Probe (Prioritized Resources, Server-Timing, Protocols, Script/Link Metadata)
+    let networkPayload: NetworkProbePayload | null = null;
+    try {
+      const networkResults = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: harvestNetworkSignals,
+      });
+
+      if (networkResults && networkResults[0]?.result) {
+        networkPayload = networkResults[0].result as NetworkProbePayload;
+      }
+    } catch (netErr) {
+      console.warn('[SiteStack ServiceWorker] Network-layer probe notice:', netErr);
+    }
+
+    // 4. Extract same-origin Server-Timing from Performance entries without fabricating raw HTTP headers
+    // Preserves evidence integrity: accurately report 'server-timing' as the header name observed via Performance API
+    const resolvedPageUrl = isolatedPayload.url || tabUrl;
+    const derivedHeaders: Record<string, string> = {};
+    const serverTimings = networkPayload?.serverTimings || isolatedPayload.serverTimings;
+    const { headerValue: sameOriginServerTiming, entries: sameOriginTimingEntries } =
+      deriveSameOriginServerTimingHeader(serverTimings, resolvedPageUrl);
+    if (sameOriginServerTiming) {
+      derivedHeaders['server-timing'] = sameOriginServerTiming;
+    }
+
+    // 5. Assemble Harvested Signals
+    const combinedResources = networkPayload?.resources && networkPayload.resources.length > 0
+      ? networkPayload.resources
+      : (isolatedPayload.resources || []);
+
     const combinedSignals: HarvestedSignals = {
-      url: isolatedPayload.url || tabUrl,
+      url: resolvedPageUrl,
       meta: isolatedPayload.meta || [],
       dom: isolatedPayload.dom || [],
-      resources: isolatedPayload.resources || [],
+      resources: combinedResources,
       globals: globalSignals,
+      headers: Object.keys(derivedHeaders).length > 0 ? derivedHeaders : undefined,
+      network: networkPayload || (isolatedPayload.serverTimings || isolatedPayload.protocols ? {
+        serverTimings: isolatedPayload.serverTimings,
+        protocols: isolatedPayload.protocols,
+      } : undefined),
     };
 
-    // 4. Run Pure Detection Engine
+    // 6. Run Pure Detection Engine
     const scanResult = evaluateSignals(combinedSignals);
+    enrichServerTimingProvenance(scanResult, sameOriginTimingEntries);
 
     // 5. Persist to Local History Storage
     await saveScanToStorage(scanResult);

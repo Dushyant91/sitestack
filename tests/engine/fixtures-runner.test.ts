@@ -42,6 +42,7 @@ function runFixtureScan(fixtureName: string): ReturnType<typeof evaluateSignals>
     'script#__NEXT_DATA__',
     'meta[name="next-head-count"]',
     'link[href*="/_next/static/"]',
+    'link[data-precedence="next"]',
     '[data-reactroot]',
     '[data-reactid]',
     '[data-react-checksum]',
@@ -51,8 +52,13 @@ function runFixtureScan(fixtureName: string): ReturnType<typeof evaluateSignals>
     '[ng-app]',
     '[ng-server-context]',
     '[data-v-app]',
+    '#__nuxt',
+    'script#__NUXT_DATA__',
+    'html[data-n-head]',
     'body.woocommerce',
     'body.woocommerce-page',
+    'body.woocommerce-js',
+    'body.woocommerce-active',
     '.woocommerce',
     'html[data-wf-page]',
     'html[data-wf-site]',
@@ -318,9 +324,17 @@ describe('15 Local HTML Fixture Validation Suite', () => {
   // Fixture 15: Conflicting & Misleading Signals
   it('Fixture 15 (conflicting-misleading.html): cdnjs mirror and commented generators produce ZERO false positives', () => {
     const result = runFixtureScan('conflicting-misleading.html');
-    expect(result.technologies.find((t) => t.id === 'cloudflare')).toBeUndefined();
-    expect(result.technologies.find((t) => t.id === 'wordpress')).toBeUndefined();
-    expect(result.technologies.find((t) => t.id === 'react')).toBeUndefined();
-    expect(result.technologies.length).toBe(0);
+    const detectedIds = result.technologies.map((t) => t.id);
+
+    // Negative controls: misleading comments, content text, and CDN hosts do not trigger false positives
+    expect(detectedIds).not.toContain('cloudflare');
+    expect(detectedIds).not.toContain('wordpress');
+    expect(detectedIds).not.toContain('react');
+
+    // Legitimate detection: authentic Lodash script bundle from cdnjs is recognized
+    expect(detectedIds).toContain('lodash');
+    const lodash = result.technologies.find((t) => t.id === 'lodash');
+    expect(lodash?.category).toBe('library');
+    expect(lodash?.confidenceTier).toBe('medium');
   });
 });

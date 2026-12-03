@@ -30,6 +30,7 @@ export function useScanner(): UseScannerReturn {
   const [activeUrl, setActiveUrl] = useState<string>('');
   const [activeDomain, setActiveDomain] = useState<string>('');
   const latestRequestIdRef = useRef<number>(0);
+  const activeTabIdRef = useRef<number | null>(null);
 
   /**
    * Read-only tab status query: Checks if the active tab has already been scanned
@@ -53,6 +54,10 @@ export function useScanner(): UseScannerReturn {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab || typeof tab.id !== 'number') {
+        activeTabIdRef.current = null;
+        setResult(null);
+        setIsScanned(false);
+        setIsCached(false);
         setIsLoading(false);
         setError({
           code: 'TAB_NOT_FOUND',
@@ -61,11 +66,15 @@ export function useScanner(): UseScannerReturn {
         return;
       }
 
+      activeTabIdRef.current = tab.id;
       const rawUrl = tab.url || tab.pendingUrl || '';
 
       // Check for restricted / unsupported browser pages
       const urlValidation = validateScannableUrl(rawUrl);
       if (!urlValidation.scannable) {
+        setResult(null);
+        setIsScanned(false);
+        setIsCached(false);
         setIsLoading(false);
         setActiveUrl(rawUrl);
         if (rawUrl) {
@@ -165,6 +174,10 @@ export function useScanner(): UseScannerReturn {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab || typeof tab.id !== 'number') {
+        activeTabIdRef.current = null;
+        setResult(null);
+        setIsScanned(false);
+        setIsCached(false);
         setIsLoading(false);
         setError({
           code: 'TAB_NOT_FOUND',
@@ -173,11 +186,15 @@ export function useScanner(): UseScannerReturn {
         return;
       }
 
+      activeTabIdRef.current = tab.id;
       const rawUrl = tab.url || tab.pendingUrl || '';
 
       // Check for restricted / unsupported browser pages
       const urlValidation = validateScannableUrl(rawUrl);
       if (!urlValidation.scannable) {
+        setResult(null);
+        setIsScanned(false);
+        setIsCached(false);
         setIsLoading(false);
         setActiveUrl(rawUrl);
         if (rawUrl) {
@@ -286,6 +303,39 @@ export function useScanner(): UseScannerReturn {
   // Popup mount: ONLY query read-only tab status, NEVER trigger automated scan!
   useEffect(() => {
     checkTabStatus();
+  }, [checkTabStatus]);
+
+  // Stay synchronized if the inspected tab changes SPA route, reloads, or switches while popup is mounted
+  useEffect(() => {
+    if (typeof chrome === 'undefined' || !chrome.tabs) return;
+
+    const handleTabUpdated = (
+      tabId: number,
+      changeInfo: { status?: string; url?: string }
+    ) => {
+      if (activeTabIdRef.current !== null && tabId !== activeTabIdRef.current) return;
+      if (changeInfo.status === 'loading') {
+        // Document reload / full navigation: clear stale scan immediately before re-checking
+        setResult(null);
+        setIsScanned(false);
+        setIsCached(false);
+      }
+      if (changeInfo.status === 'complete' || typeof changeInfo.url === 'string') {
+        checkTabStatus();
+      }
+    };
+
+    const handleTabActivated = () => {
+      checkTabStatus();
+    };
+
+    chrome.tabs.onUpdated?.addListener?.(handleTabUpdated);
+    chrome.tabs.onActivated?.addListener?.(handleTabActivated);
+
+    return () => {
+      chrome.tabs.onUpdated?.removeListener?.(handleTabUpdated);
+      chrome.tabs.onActivated?.removeListener?.(handleTabActivated);
+    };
   }, [checkTabStatus]);
 
   return {

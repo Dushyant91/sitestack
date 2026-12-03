@@ -94,6 +94,42 @@ export interface HarvestedDomElement {
   value?: string;
 }
 
+export interface NetworkResourceEntry {
+  url: string;
+  sanitizedUrl: string;
+  initiatorType?: string;
+  protocol?: string;
+  serverTiming?: { name: string; description?: string; duration?: number }[];
+  domain?: string;
+}
+
+export interface NetworkHarvestPayload {
+  resourceEntries?: NetworkResourceEntry[];
+  serverTimings?: {
+    name: string;
+    description?: string;
+    duration?: number;
+    sourceUrl?: string;
+    entryType?: 'navigation' | 'resource';
+  }[];
+  protocols?: string[];
+  scriptSources?: {
+    src: string;
+    integrity?: string;
+    isModule?: boolean;
+    async?: boolean;
+    defer?: boolean;
+    customAttributes?: Record<string, string>;
+  }[];
+  linkSources?: {
+    href: string;
+    rel: string;
+    as?: string;
+  }[];
+  cdnSignatures?: string[];
+  headers?: Record<string, string>;
+}
+
 export interface HarvestedSignals {
   url: string;
   meta: HarvestedMeta[];
@@ -101,6 +137,7 @@ export interface HarvestedSignals {
   globals: Record<string, unknown>;
   resources: string[];
   headers?: Record<string, string>;
+  network?: NetworkHarvestPayload;
 }
 
 export interface DetectedTechnology {

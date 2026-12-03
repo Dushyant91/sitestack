@@ -2,18 +2,23 @@ import React, { useState } from 'react';
 import { DetectedTechnology } from '../../engine/types';
 import { TechIcon } from './TechIcon';
 import { EvidenceDrawer } from './EvidenceDrawer';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 
 interface TechCardProps {
   technology: DetectedTechnology;
   initiallyExpanded?: boolean;
+  onInspectEvidence?: (technology: DetectedTechnology) => void;
+  isSelected?: boolean;
 }
 
 export const TechCard: React.FC<TechCardProps> = ({
   technology,
   initiallyExpanded = false,
+  onInspectEvidence,
+  isSelected = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState<boolean>(initiallyExpanded);
+  const usesDedicatedDetailView = typeof onInspectEvidence === 'function';
 
   // Confidence Tier styling
   const tierBadges = {
@@ -24,15 +29,42 @@ export const TechCard: React.FC<TechCardProps> = ({
 
   const tierBadgeStyle = tierBadges[technology.confidenceTier] || tierBadges.medium;
 
+  const handleActivate = () => {
+    if (onInspectEvidence) {
+      onInspectEvidence(technology);
+    } else {
+      setIsExpanded((prev) => !prev);
+    }
+  };
+
   return (
-    <div className="rounded-xl p-2.5 bg-white/[0.025] border border-white/[0.07] hover:border-white/[0.14] hover:bg-white/[0.035] transition-all duration-150 group">
-      {/* Top Header Row (Clickable to toggle Evidence) */}
+    <div
+      className={`rounded-xl p-2.5 bg-white/[0.025] border transition-all duration-150 group ${
+        isSelected
+          ? 'border-indigo-500/50 bg-indigo-950/20'
+          : 'border-white/[0.07] hover:border-indigo-500/35 hover:bg-white/[0.04]'
+      }`}
+    >
+      {/* Compact Card Row (Opens Dedicated Evidence Detail View or Inline Fallback) */}
       <div
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-start justify-between cursor-pointer select-none gap-2"
-        title="Click to view evidence chain"
+        role="button"
+        tabIndex={0}
+        aria-expanded={usesDedicatedDetailView ? isSelected : isExpanded}
+        onClick={handleActivate}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleActivate();
+          }
+        }}
+        className="flex items-start justify-between cursor-pointer select-none gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        title={
+          technology.isInferred
+            ? `Inspect why ${technology.name} is inferred`
+            : `View evidence details for ${technology.name}`
+        }
       >
-        {/* Left Column: Icon + Name + Version + Description */}
+        {/* Left Column: Icon + Name + Version + Compact Description */}
         <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <TechIcon id={technology.id} name={technology.name} className="w-7 h-7 shrink-0 mt-0.5" />
 
@@ -61,14 +93,14 @@ export const TechCard: React.FC<TechCardProps> = ({
               )}
             </div>
 
-            <p className="text-[10px] text-zinc-400 mt-0.5 leading-relaxed line-clamp-2">
+            <p className="text-[10px] text-zinc-400 mt-0.5 leading-snug line-clamp-1">
               {technology.description}
             </p>
           </div>
         </div>
 
-        {/* Right Column: Pinned Confidence Badge & Chevron Toggle */}
-        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+        {/* Right Column: Confidence Pill & Clear View Evidence CTA */}
+        <div className="flex flex-col items-end gap-1 shrink-0 pt-0.5">
           {technology.isInferred ? (
             <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded border bg-violet-500/15 text-violet-300 border-violet-500/30 whitespace-nowrap">
               {technology.confidenceScore}% INFERRED
@@ -81,18 +113,32 @@ export const TechCard: React.FC<TechCardProps> = ({
             </span>
           )}
 
-          <ChevronDown
-            className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${
-              isExpanded ? 'rotate-180 text-zinc-200' : 'group-hover:text-zinc-300'
-            }`}
-          />
+          <span className="text-[9px] font-mono text-zinc-400 group-hover:text-indigo-300 transition-colors inline-flex items-center gap-0.5">
+            <span>
+              {!usesDedicatedDetailView && isExpanded
+                ? 'Hide dossier'
+                : technology.isInferred
+                  ? 'Why Inferred'
+                  : `View Evidence (${technology.evidence.length})`}
+            </span>
+            {usesDedicatedDetailView ? (
+              <ChevronRight className="w-3 h-3 text-zinc-500 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition-all" />
+            ) : (
+              <ChevronDown
+                className={`w-3 h-3 text-zinc-400 transition-transform duration-200 ${
+                  isExpanded ? 'rotate-180 text-zinc-200' : 'group-hover:text-indigo-300'
+                }`}
+              />
+            )}
+          </span>
         </div>
       </div>
 
-      {/* Expandable Evidence Drawer */}
-      {isExpanded && (
+      {/* Inline Fallback Evidence Drawer (standalone rendering without dedicated detail view handler) */}
+      {!usesDedicatedDetailView && isExpanded && (
         <EvidenceDrawer
           technologyId={technology.id}
+          technologyName={technology.name}
           version={technology.version}
           evidence={technology.evidence}
           confidenceScore={technology.confidenceScore}

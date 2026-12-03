@@ -16,13 +16,20 @@ export default defineConfig({
     rollupOptions: {
       input: {
         popup: path.resolve(__dirname, 'popup/index.html'),
+        canvas: path.resolve(__dirname, 'canvas.html'),
         'service-worker': path.resolve(__dirname, 'src/extension/background/service-worker.ts'),
         'isolated-probe': path.resolve(__dirname, 'src/extension/content/isolated-probe.ts'),
         'main-probe': path.resolve(__dirname, 'src/extension/content/main-probe.ts'),
+        'network-probe': path.resolve(__dirname, 'src/extension/content/network-probe.ts'),
       },
       output: {
         entryFileNames: (chunkInfo) => {
-          if (chunkInfo.name === 'service-worker' || chunkInfo.name === 'isolated-probe' || chunkInfo.name === 'main-probe') {
+          if (
+            chunkInfo.name === 'service-worker' ||
+            chunkInfo.name === 'isolated-probe' ||
+            chunkInfo.name === 'main-probe' ||
+            chunkInfo.name === 'network-probe'
+          ) {
             return '[name].js';
           }
           return 'assets/[name]-[hash].js';

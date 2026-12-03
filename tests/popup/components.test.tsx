@@ -6,6 +6,7 @@ import { SearchBar } from '../../src/popup/components/SearchBar';
 import { TechCard } from '../../src/popup/components/TechCard';
 import { CategoryNav } from '../../src/popup/components/CategoryNav';
 import { ErrorState } from '../../src/popup/components/ErrorState';
+import { FooterActions } from '../../src/popup/components/FooterActions';
 import { formatRelativeTime, formatDomain } from '../../src/popup/utils/formatters';
 import { exportToJson, exportToCsv } from '../../src/popup/utils/export';
 import { DetectedTechnology, ScanResult } from '../../src/engine/types';
@@ -324,6 +325,74 @@ describe('React UI Components (Phase 3)', () => {
     expect(container.textContent).toContain('Website cannot be reached');
     expect(container.querySelector('button')).not.toBeNull();
 
+    cleanup();
+  });
+
+  it('FooterActions renders Report button and triggers executive HTML report download', () => {
+    let downloadedFilename = '';
+
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:mock-report-url');
+    URL.revokeObjectURL = vi.fn();
+
+    const originalAppend = document.body.appendChild;
+    const originalRemove = document.body.removeChild;
+    HTMLAnchorElement.prototype.click = vi.fn();
+
+    vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
+      if ((node as HTMLAnchorElement).download) {
+        downloadedFilename = (node as HTMLAnchorElement).download;
+      }
+      return node;
+    });
+    vi.spyOn(document.body, 'removeChild').mockImplementation((node) => node);
+
+    const sampleScan: ScanResult = {
+      url: 'https://test-site.com',
+      domain: 'test-site.com',
+      timestamp: Date.now(),
+      technologies: [
+        {
+          id: 'nextjs',
+          name: 'Next.js',
+          category: 'framework',
+          version: '14.2.3',
+          confidenceScore: 98,
+          confidenceTier: 'high',
+          detectionType: 'direct',
+          isInferred: false,
+          evidence: [{ type: 'global', source: 'window.__NEXT_DATA__', weight: 60 }],
+          website: 'https://nextjs.org',
+          icon: '',
+          description: 'React Framework',
+        },
+      ],
+      stats: { total: 1, high: 1, medium: 0, low: 0 },
+      scanDurationMs: 0.5,
+    };
+
+    act(() => {
+      root.render(<FooterActions scanResult={sampleScan} />);
+    });
+
+    // Check all export buttons exist
+    const buttons = Array.from(container.querySelectorAll('button'));
+    const reportBtn = buttons.find((b) => b.textContent?.includes('Report'));
+    expect(reportBtn).toBeDefined();
+    expect(reportBtn?.getAttribute('aria-label')).toBe('Generate Executive HTML Stack Report');
+
+    // Click Report button
+    act(() => {
+      reportBtn?.click();
+    });
+
+    expect(downloadedFilename).toContain('sitestack_report_test_site_com.html');
+
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+    document.body.appendChild = originalAppend;
+    document.body.removeChild = originalRemove;
     cleanup();
   });
 });

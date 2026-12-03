@@ -45,13 +45,13 @@ export const libraryRules: TechRule[] = [
         { path: '$.fn.jquery', weight: 60 },
       ],
       resources: [
-        { urlRegex: /jquery(?:-([\d.]+))?(?:\.slim|\.min)?\.js/i, weight: 35 },
+        { urlRegex: /(?:^|\/)jquery(?:-([\d.]+))?(?:\.slim|\.min)?\.js(?:\?|#|$)/i, weight: 35 },
       ],
     },
     versionExtraction: {
       fromGlobal: 'jQuery.fn.jquery',
       fromResource: {
-        urlRegex: /jquery-([\d.]+)(?:\.min)?\.js/i,
+        urlRegex: /(?:^|\/)jquery-([\d.]+)(?:\.min)?\.js(?:\?|#|$)/i,
         captureGroup: 1,
       },
     },
@@ -69,7 +69,7 @@ export const libraryRules: TechRule[] = [
         { path: 'bootstrap', weight: 45 },
       ],
       resources: [
-        { urlRegex: /bootstrap(?:-([\d.]+))?(?:\.bundle)?(?:\.min)?\.(?:js|css)/i, weight: 35 },
+        { urlRegex: /(?:^|\/)bootstrap(?:-([\d.]+))?(?:\.bundle)?(?:\.min)?\.(?:js|css)(?:\?|#|$)/i, weight: 35 },
       ],
       dom: [
         { selector: 'link[href*="bootstrap"]', weight: 30 },

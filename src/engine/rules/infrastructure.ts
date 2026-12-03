@@ -16,6 +16,11 @@ export const infrastructureRules: TechRule[] = [
       resources: [
         { urlRegex: /static\.cloudflareinsights\.com\/beacon(?:\.min)?\.js/i, weight: 45 },
       ],
+      headers: [
+        { name: 'cf-ray', valueRegex: /.+/, weight: 60 },
+        { name: 'server-timing', valueRegex: /cf-ray|cf-cache/i, weight: 60 },
+        { name: 'server', valueRegex: /cloudflare/i, weight: 60 },
+      ],
     },
   },
   {
@@ -35,6 +40,15 @@ export const infrastructureRules: TechRule[] = [
         { urlRegex: /\/_vercel\/insights\/script\.js/i, weight: 35 }, // Telemetry resource: calibrated to weight 35
         { urlRegex: /\/_vercel\/speed-insights\/v1\/script\.js/i, weight: 35 }, // Telemetry resource: calibrated to weight 35
       ],
+      headers: [
+        { name: 'x-vercel-id', valueRegex: /.+/, weight: 60 },
+        {
+          name: 'server-timing',
+          valueRegex: /(?:^|[\s,;=("'])(?:x-)?vercel(?:[-_:a-z0-9]*)?(?=$|[\s,;):"'/])/i,
+          weight: 50,
+        },
+        { name: 'server', valueRegex: /^vercel$/i, weight: 60 },
+      ],
     },
   },
   {
@@ -48,6 +62,15 @@ export const infrastructureRules: TechRule[] = [
       resources: [
         { urlRegex: /identity\.netlify\.com\/v\d+\/netlify-identity-widget\.js/i, weight: 45 },
         { urlRegex: /\/\.netlify\/functions\//i, weight: 45 },
+      ],
+      headers: [
+        { name: 'x-nf-request-id', valueRegex: /.+/, weight: 60 },
+        {
+          name: 'server-timing',
+          valueRegex: /(?:^|[\s,;=("'])(?:x-)?netlify(?:[-_:a-z0-9]*)?(?=$|[\s,;):"'/])/i,
+          weight: 60,
+        },
+        { name: 'server', valueRegex: /^netlify$/i, weight: 60 },
       ],
     },
   },
