@@ -356,16 +356,24 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
                     width={84}
                     height={20}
                     rx={6}
-                    fill="#0d1017"
+                    fill={isLight ? '#ffffff' : '#0d1017'}
                     stroke={strokeColor}
                     strokeWidth={1}
-                    strokeOpacity={0.4}
+                    strokeOpacity={isLight ? 0.6 : 0.4}
                   />
                   <text
                     x={0}
                     y={3.5}
                     textAnchor="middle"
-                    fill={strokeColor}
+                    fill={
+                      isLight
+                        ? isDirect
+                          ? '#047857'
+                          : isInferred
+                          ? '#6d28d9'
+                          : '#b45309'
+                        : strokeColor
+                    }
                     fontSize={9}
                     fontFamily="ui-monospace, monospace"
                     fontWeight={600}
@@ -662,11 +670,15 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
               onClick={() => onDiffFilterChange?.(filters.diffFilter === 'shared' ? 'all' : 'shared')}
               className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 transition-all text-[10px] cursor-pointer ${
                 filters.diffFilter === 'shared'
-                  ? 'bg-emerald-500/25 border-emerald-400 text-emerald-300 font-bold'
-                  : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20'
+                  ? isLight
+                    ? 'bg-emerald-100 border-emerald-500 text-emerald-800 font-bold'
+                    : 'bg-emerald-500/25 border-emerald-400 text-emerald-300 font-bold'
+                  : isLight
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                    : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
               <span>Shared ({diffStats.sharedCount})</span>
             </button>
 
@@ -674,11 +686,15 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
               onClick={() => onDiffFilterChange?.(filters.diffFilter === 'left_only' ? 'all' : 'left_only')}
               className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 transition-all text-[10px] cursor-pointer ${
                 filters.diffFilter === 'left_only'
-                  ? 'bg-cyan-500/25 border-cyan-400 text-cyan-300 font-bold'
-                  : 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400 hover:bg-cyan-500/20'
+                  ? isLight
+                    ? 'bg-cyan-100 border-cyan-500 text-cyan-800 font-bold'
+                    : 'bg-cyan-500/25 border-cyan-400 text-cyan-300 font-bold'
+                  : isLight
+                    ? 'bg-cyan-50 border-cyan-200 text-cyan-700 hover:bg-cyan-100'
+                    : 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400 hover:bg-cyan-500/20'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-cyan-400" />
+              <span className="w-2 h-2 rounded-full bg-cyan-500 dark:bg-cyan-400" />
               <span>A Only ({diffStats.leftOnlyCount})</span>
             </button>
 
@@ -686,11 +702,15 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
               onClick={() => onDiffFilterChange?.(filters.diffFilter === 'right_only' ? 'all' : 'right_only')}
               className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 transition-all text-[10px] cursor-pointer ${
                 filters.diffFilter === 'right_only'
-                  ? 'bg-purple-500/25 border-purple-400 text-purple-300 font-bold'
-                  : 'bg-purple-500/10 border-purple-500/20 text-purple-400 hover:bg-purple-500/20'
+                  ? isLight
+                    ? 'bg-purple-100 border-purple-500 text-purple-800 font-bold'
+                    : 'bg-purple-500/25 border-purple-400 text-purple-300 font-bold'
+                  : isLight
+                    ? 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100'
+                    : 'bg-purple-500/10 border-purple-500/20 text-purple-400 hover:bg-purple-500/20'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-purple-400" />
+              <span className="w-2 h-2 rounded-full bg-purple-500 dark:bg-purple-400" />
               <span>B Only ({diffStats.rightOnlyCount})</span>
             </button>
 
@@ -698,11 +718,15 @@ export const CanvasGraph: React.FC<CanvasGraphProps> = ({
               onClick={() => onDiffFilterChange?.(filters.diffFilter === 'drift' ? 'all' : 'drift')}
               className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 transition-all text-[10px] cursor-pointer ${
                 filters.diffFilter === 'drift'
-                  ? 'bg-amber-500/25 border-amber-400 text-amber-300 font-bold'
-                  : 'bg-amber-500/10 border-amber-500/20 text-amber-400 hover:bg-amber-500/20'
+                  ? isLight
+                    ? 'bg-amber-100 border-amber-500 text-amber-800 font-bold'
+                    : 'bg-amber-500/25 border-amber-400 text-amber-300 font-bold'
+                  : isLight
+                    ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                    : 'bg-amber-500/10 border-amber-500/20 text-amber-400 hover:bg-amber-500/20'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              <span className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400" />
               <span>Version Drift ({diffStats.versionDriftCount})</span>
             </button>
           </div>

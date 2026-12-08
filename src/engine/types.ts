@@ -95,7 +95,6 @@ export interface HarvestedDomElement {
 }
 
 export interface NetworkResourceEntry {
-  url: string;
   sanitizedUrl: string;
   initiatorType?: string;
   protocol?: string;

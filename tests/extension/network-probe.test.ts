@@ -64,15 +64,15 @@ describe('SiteStack Network Probe Layer', () => {
   it('2. strips sensitive query parameters and credential tokens from resource URLs', () => {
     const mockEntries: Partial<PerformanceResourceTiming>[] = [
       {
-        name: 'https://cdn.example.com/bundle.js?token=secret123&v=1.2.3&auth=bearer_abc&user_id=45',
+        name: 'https://cdn.example.com/bundle.js?token=secret123&ver=1.2.3&v=9.9.9&auth=bearer_abc&user_id=45#frag_secret',
         initiatorType: 'script',
       },
       {
-        name: 'https://api.example.com/data?key=pk_live_xyz987&version=2',
+        name: 'https://api.example.com/data?key=pk_live_xyz987&version=2&email=alice@example.com',
         initiatorType: 'fetch',
       },
       {
-        name: 'https://example.com/checkout.js?signature=sig_abc&sig=short_sig&id=normal_id',
+        name: 'https://example.com/checkout.js?signature=sig_abc&sig=short_sig&id=normal_id&tid=G-TEST1234',
         initiatorType: 'script',
       },
     ];
@@ -92,22 +92,34 @@ describe('SiteStack Network Probe Layer', () => {
     const apiRes = payload.resources.find((r) => r.includes('api.example.com'));
     const checkoutRes = payload.resources.find((r) => r.includes('checkout.js'));
 
-    // Verify token & auth removed, safe param v preserved
+    // Verify token, auth, user_id, v, and fragment removed, safe param ver preserved
     expect(bundleRes).toBeDefined();
-    expect(bundleRes).toContain('v=1.2.3');
+    expect(bundleRes).toContain('ver=1.2.3');
     expect(bundleRes).not.toContain('secret123');
     expect(bundleRes).not.toContain('bearer_abc');
+    expect(bundleRes).not.toContain('user_id');
+    expect(bundleRes).not.toContain('9.9.9');
+    expect(bundleRes).not.toContain('frag_secret');
 
-    // Verify key removed, version preserved
+    // Verify key & email removed, version preserved
     expect(apiRes).toBeDefined();
     expect(apiRes).toContain('version=2');
     expect(apiRes).not.toContain('pk_live_xyz987');
+    expect(apiRes).not.toContain('alice@example.com');
 
-    // Verify signature removed, normal id preserved
+    // Verify signature, sig, and arbitrary id removed, public measurement tid preserved
     expect(checkoutRes).toBeDefined();
-    expect(checkoutRes).toContain('id=normal_id');
+    expect(checkoutRes).toContain('tid=G-TEST1234');
+    expect(checkoutRes).not.toContain('normal_id');
     expect(checkoutRes).not.toContain('sig_abc');
     expect(checkoutRes).not.toContain('short_sig');
+
+    // Verify resourceEntries never retain raw unsanitized `url`
+    for (const entry of payload.resourceEntries || []) {
+      expect('url' in entry).toBe(false);
+      expect(entry.sanitizedUrl).not.toContain('secret123');
+      expect(entry.sanitizedUrl).not.toContain('frag_secret');
+    }
   });
 
   it('3. filters out data: and blob: URIs to prevent synthetic noise', () => {

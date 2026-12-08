@@ -158,8 +158,8 @@ export const ArchitectureFlowView: React.FC<ArchitectureFlowViewProps> = ({
 
       {/* Full-Screen Canvas Launch Action Banner */}
       {onOpenCanvas && (
-        <div className="px-3.5 py-1.5 bg-indigo-950/30 border-b border-indigo-500/20 flex items-center justify-between text-[11px] shrink-0">
-          <span className="text-zinc-300 font-medium text-[10px]">
+        <div className="px-3.5 py-1.5 bg-indigo-50 border-b border-indigo-200 dark:bg-indigo-950/30 dark:border-indigo-500/20 flex items-center justify-between text-[11px] shrink-0">
+          <span className="text-indigo-900 dark:text-zinc-300 font-medium text-[10px]">
             Explore 2D visual layout in a full-screen tab
           </span>
           <button
@@ -175,8 +175,8 @@ export const ArchitectureFlowView: React.FC<ArchitectureFlowViewProps> = ({
 
       {/* Filter Bar: All / Direct / Inferred */}
       {graph.nodes.some((n) => n.isInferred) && (
-        <div className="px-3.5 py-1.5 bg-white/[0.015] border-b border-white/[0.06] flex items-center justify-between text-[10px] shrink-0">
-          <span className="text-zinc-400 font-medium">Filter View:</span>
+        <div className="px-3.5 py-1.5 bg-[var(--ss-bg-secondary)] border-b border-[var(--ss-border)] flex items-center justify-between text-[10px] shrink-0">
+          <span className="text-zinc-600 dark:text-zinc-400 font-medium">Filter View:</span>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -184,7 +184,7 @@ export const ArchitectureFlowView: React.FC<ArchitectureFlowViewProps> = ({
               className={`px-2 py-0.5 rounded font-mono text-[9px] transition-colors ${
                 filterType === 'all'
                   ? 'bg-indigo-600 text-white font-bold shadow-sm'
-                  : 'text-zinc-400 hover:text-zinc-200 bg-white/[0.04]'
+                  : 'text-zinc-600 hover:text-zinc-900 bg-zinc-200/70 dark:text-zinc-400 dark:hover:text-zinc-200 dark:bg-white/[0.04]'
               }`}
             >
               All ({graph.nodes.length})
@@ -195,7 +195,7 @@ export const ArchitectureFlowView: React.FC<ArchitectureFlowViewProps> = ({
               className={`px-2 py-0.5 rounded font-mono text-[9px] transition-colors ${
                 filterType === 'direct'
                   ? 'bg-emerald-600 text-white font-bold shadow-sm'
-                  : 'text-zinc-400 hover:text-emerald-300 bg-white/[0.04]'
+                  : 'text-zinc-600 hover:text-emerald-700 bg-zinc-200/70 dark:text-zinc-400 dark:hover:text-emerald-300 dark:bg-white/[0.04]'
               }`}
             >
               Direct ({graph.nodes.filter((n) => !n.isInferred).length})
@@ -206,7 +206,7 @@ export const ArchitectureFlowView: React.FC<ArchitectureFlowViewProps> = ({
               className={`px-2 py-0.5 rounded font-mono text-[9px] transition-colors ${
                 filterType === 'inferred'
                   ? 'bg-violet-600 text-white font-bold shadow-sm'
-                  : 'text-zinc-400 hover:text-violet-300 bg-white/[0.04]'
+                  : 'text-zinc-600 hover:text-violet-700 bg-zinc-200/70 dark:text-zinc-400 dark:hover:text-violet-300 dark:bg-white/[0.04]'
               }`}
             >
               Inferred ({graph.nodes.filter((n) => n.isInferred).length})

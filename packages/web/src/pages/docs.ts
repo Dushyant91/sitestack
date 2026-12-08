@@ -205,25 +205,25 @@ export function renderDocsPage(): string {
           Most extensions monitor, log, or transmit the websites you visit to external analytics servers. SiteStack is architected from the foundation up with a strict zero-telemetry guarantee:
         </p>
 
-        <div class="p-6 bg-slate-900 dark:bg-slate-900/90 text-slate-100 rounded-2xl border border-slate-800 space-y-4 font-mono text-xs">
-          <div class="flex items-center gap-2 text-emerald-400 font-bold">
+        <div class="p-6 bg-slate-50 dark:bg-slate-900/90 text-slate-800 dark:text-slate-100 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 font-mono text-xs">
+          <div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
             <span>✓</span> Local In-Memory Evaluation Only
           </div>
-          <div class="text-slate-300 leading-relaxed font-sans">
+          <div class="text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
             Evaluation happens in synchronous browser memory. Detection rules execute against harvested tokens without making network requests to third-party endpoints.
           </div>
 
-          <div class="flex items-center gap-2 text-emerald-400 font-bold pt-2 border-t border-slate-800">
+          <div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold pt-2 border-t border-slate-200 dark:border-slate-800">
             <span>✓</span> Minimal Chrome Permissions
           </div>
-          <div class="text-slate-300 leading-relaxed font-sans">
+          <div class="text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
             SiteStack declares strictly <code>activeTab</code>, <code>scripting</code>, and <code>storage</code>. It does not request broad host permissions (<code>&lt;all_urls&gt;</code>) or background traffic eavesdropping.
           </div>
 
-          <div class="flex items-center gap-2 text-emerald-400 font-bold pt-2 border-t border-slate-800">
+          <div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold pt-2 border-t border-slate-200 dark:border-slate-800">
             <span>✓</span> No User Accounts, Telemetry, or Analytics
           </div>
-          <div class="text-slate-300 leading-relaxed font-sans">
+          <div class="text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
             There are no tracking pixels, Google Analytics scripts, Mixpanel events, Sentry beacons, or user identification cookies embedded in SiteStack.
           </div>
         </div>

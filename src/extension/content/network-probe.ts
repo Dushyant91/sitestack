@@ -34,48 +34,198 @@ export type NetworkProbePayload = NetworkHarvestPayload & {
  */
 export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkProbePayload {
   const maxLimit = (options && typeof options.maxResources === 'number') ? options.maxResources : 600;
-  const currentUrl = typeof window !== 'undefined' && window.location ? window.location.href : '';
+  const rawCurrentUrl = typeof window !== 'undefined' && window.location ? window.location.href : '';
 
   // -------------------------------------------------------------------------
-  // 1. Sensitive Parameter Sanitization (Self-Contained)
+  // 1. Sensitive Parameter Sanitization (Self-Contained, matches shared/url.ts)
   // -------------------------------------------------------------------------
-  const SENSITIVE_PARAM_KEYS = [
+  const SENSITIVE_PARAM_KEYS = new Set([
     'token', 'access_token', 'refreshtoken', 'refresh_token', 'id_token',
-    'auth', 'authorization', 'key', 'api_key', 'apikey', 'secret',
-    'password', 'passwd', 'pwd', 'session', 'session_id', 'sessionid',
-    'sid', 'cookie', 'credential', 'credentials', 'code', 'state',
-    'nonce', 'sig', 'signature', 'jwt', 'bearer', 'private', 'client_secret',
-    'fbclid', 'gclid', 'gclsrc', 'dclid', 'msclkid', 'twclid', 'yclid', 'ttclid'
+    'auth', 'authorization', 'key', 'api_key', 'apikey', 'access_key',
+    'secret_key', 'private_key', 'public_key', 'secret', 'password',
+    'passwd', 'pwd', 'passcode', 'pin', 'otp', 'oauth', 'csrf', 'xsrf',
+    'csrf_token', 'xsrf_token', 'hash', 'hmac', 'magic_link', 'reset_token',
+    'invite_code', 'verification_code', 'session', 'session_id', 'sessionid',
+    'sess', 'jsessionid', 'phpsessid', 'aspsessionid', 'sid', 'cookie',
+    'cookies', 'credential', 'credentials', 'code', 'state', 'nonce', 'sig',
+    'signature', 'jwt', 'bearer', 'private', 'client_secret',
+    'email', 'e-mail', 'e_mail', 'mail', 'user', 'username', 'user_name',
+    'user_id', 'userid', 'uid', 'account', 'account_id', 'accountid',
+    'member', 'member_id', 'customer', 'customer_id', 'client_id', 'login',
+    'profile', 'profile_id', 'subscriber', 'subscriber_id', 'phone',
+    'phone_number', 'mobile', 'tel', 'name', 'full_name', 'fullname',
+    'first_name', 'firstname', 'last_name', 'lastname', 'address', 'street',
+    'zip', 'postal', 'dob', 'ssn',
+    'fbclid', 'gclid', 'gclsrc', 'dclid', 'msclkid', 'twclid', 'yclid',
+    'ttclid', 'sc_lid', 'mc_cid', 'mc_eid', '_ga', '_gl', '_hsenc',
+    '_hsmi', '_openstat', 'igshid', 'si', 'ref', 'ref_src', 'ref_url',
+    'referrer'
+  ]);
+
+  const COMPOUND_SENSITIVE_PATTERN =
+    /(?:^|[_-])(?:auth|token|secret|password|passwd|pwd|session|sess|apikey|api_key|credential|signature|jwt|bearer|email|mail|userid|user_id|uid|account|phone|mobile|ssn|dob|oauth|otp|csrf|xsrf|private|hash)(?:[_-]|$)/i;
+  const PUBLIC_MEASUREMENT_ID_PATTERN = /^(?:G-[A-Z0-9]+|GTM-[A-Z0-9]+|UA-[0-9]+-[0-9]+)$/i;
+  const SAFE_VERSION_PATTERN =
+    /^[0-9]+(?:\.[0-9]+)+(?:-(?:dev\.[0-9]+|beta[0-9]+(?:-[0-9]+)?|rc(?:\.[0-9]+|[0-9]+)|alpha[0-9]+(?:-[0-9]+)?))?$/i;
+  const EMAIL_VALUE_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+  const JWT_VALUE_PATTERN = /^eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/;
+  const BEARER_VALUE_PATTERN = /^bearer\s+\S+/i;
+  const NON_HTTP_INTERNAL_PREFIXES = [
+    'about:', 'chrome:', 'chrome-error:', 'chrome-extension:', 'moz-extension:',
+    'edge:', 'edge-error:', 'brave:', 'brave-error:', 'devtools:', 'resource:',
+    'view-source:', 'file:'
   ];
+
+  function isSensitiveParam(rawKey: string, rawVal?: string): boolean {
+    if (!rawKey || typeof rawKey !== 'string') return false;
+    let decodedKey = rawKey;
+    try {
+      decodedKey = decodeURIComponent(rawKey);
+    } catch {
+      // Keep rawKey on malformed encoding
+    }
+    const key = decodedKey.toLowerCase().trim();
+    if (!key) return false;
+
+    if (key.startsWith('utm_')) return true;
+    if (SENSITIVE_PARAM_KEYS.has(key)) return true;
+    if (COMPOUND_SENSITIVE_PATTERN.test(key)) return true;
+
+    if (rawVal && typeof rawVal === 'string') {
+      let decodedValCheck = rawVal.trim();
+      try {
+        decodedValCheck = decodeURIComponent(decodedValCheck);
+      } catch {
+        // Keep trimmed value
+      }
+      if (
+        EMAIL_VALUE_PATTERN.test(decodedValCheck) ||
+        JWT_VALUE_PATTERN.test(decodedValCheck) ||
+        BEARER_VALUE_PATTERN.test(decodedValCheck)
+      ) {
+        return true;
+      }
+    }
+
+    if (key === 'id' || key === 'tid') {
+      if (!rawVal || typeof rawVal !== 'string') return true;
+      let decodedVal = rawVal.trim();
+      try {
+        decodedVal = decodeURIComponent(decodedVal);
+      } catch {
+        // Keep trimmed value
+      }
+      if (!PUBLIC_MEASUREMENT_ID_PATTERN.test(decodedVal)) return true;
+    }
+
+    if (key === 'v') return true;
+
+    if (key === 'ver') {
+      if (!rawVal || typeof rawVal !== 'string') return true;
+      let decodedVal = rawVal.trim();
+      try {
+        decodedVal = decodeURIComponent(decodedVal);
+      } catch {
+        // Keep trimmed value
+      }
+      if (!SAFE_VERSION_PATTERN.test(decodedVal)) return true;
+    }
+
+    return false;
+  }
+
+  function sanitizeMalformed(raw: string): string {
+    const noHash = raw.split('#')[0];
+    if (!noHash) return '';
+    const qIndex = noHash.indexOf('?');
+    if (qIndex === -1) return noHash;
+
+    const base = noHash.slice(0, qIndex);
+    const query = noHash.slice(qIndex + 1);
+    const pairs = query.split(/[&;]/);
+    const cleanPairs: string[] = [];
+
+    for (let i = 0; i < pairs.length; i++) {
+      const pair = pairs[i];
+      if (!pair) continue;
+      const eqIndex = pair.indexOf('=');
+      const k = eqIndex === -1 ? pair : pair.slice(0, eqIndex);
+      const v = eqIndex === -1 ? '' : pair.slice(eqIndex + 1);
+      if (!isSensitiveParam(k, v)) {
+        cleanPairs.push(pair);
+      }
+    }
+
+    return cleanPairs.length > 0 ? `${base}?${cleanPairs.join('&')}` : base;
+  }
 
   function sanitizeUrl(rawUrl: string): string {
     if (!rawUrl || typeof rawUrl !== 'string') return '';
-    if (rawUrl.startsWith('data:') || rawUrl.startsWith('blob:') || rawUrl.startsWith('javascript:')) {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return '';
+
+    const lowerTrimmed = trimmed.toLowerCase();
+    if (
+      lowerTrimmed.startsWith('data:') ||
+      lowerTrimmed.startsWith('blob:') ||
+      lowerTrimmed.startsWith('javascript:') ||
+      lowerTrimmed.startsWith('mailto:') ||
+      lowerTrimmed.startsWith('tel:')
+    ) {
       return '';
     }
 
-    try {
-      const isHttp = rawUrl.startsWith('http://') || rawUrl.startsWith('https://');
-      const dummyBase = 'https://sitestack.internal';
-      const parsed = new URL(isHttp ? rawUrl : `${dummyBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`);
+    const noHash = trimmed.split('#')[0];
+    if (!noHash) return '';
 
-      let modified = false;
-      const params = parsed.searchParams;
-      for (let i = 0; i < SENSITIVE_PARAM_KEYS.length; i++) {
-        const key = SENSITIVE_PARAM_KEYS[i];
-        if (params.has(key)) {
-          params.delete(key);
-          modified = true;
+    const lowerNoHash = noHash.toLowerCase();
+    for (let i = 0; i < NON_HTTP_INTERNAL_PREFIXES.length; i++) {
+      if (lowerNoHash.startsWith(NON_HTTP_INTERNAL_PREFIXES[i])) {
+        return noHash.split('?')[0];
+      }
+    }
+
+    const isProtocolRelative = noHash.startsWith('//');
+    const isRelative = !isProtocolRelative && !/^https?:\/\//i.test(noHash);
+    const DUMMY_BASE = 'https://sitestack-relative.local';
+
+    try {
+      const urlToParse = isProtocolRelative
+        ? `https:${noHash}`
+        : isRelative
+          ? `${DUMMY_BASE}${noHash.startsWith('/') ? '' : '/'}${noHash}`
+          : noHash;
+
+      const parsed = new URL(urlToParse);
+      parsed.username = '';
+      parsed.password = '';
+
+      const cleanParams = new URLSearchParams();
+      parsed.searchParams.forEach((val, key) => {
+        if (!isSensitiveParam(key, val)) {
+          cleanParams.append(key, val);
         }
+      });
+
+      const search = cleanParams.toString();
+      const searchSuffix = search ? `?${search}` : '';
+
+      if (isRelative) {
+        const path = noHash.startsWith('/') ? parsed.pathname : parsed.pathname.replace(/^\//, '');
+        return `${path}${searchSuffix}`;
       }
 
-      if (!modified) return rawUrl;
-      if (isHttp) return parsed.toString();
-      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      if (isProtocolRelative) {
+        return `//${parsed.host}${parsed.pathname}${searchSuffix}`;
+      }
+
+      return `${parsed.protocol}//${parsed.host}${parsed.pathname}${searchSuffix}`;
     } catch {
-      return rawUrl.split('?')[0];
+      return sanitizeMalformed(noHash);
     }
   }
+
+  const safeCurrentUrl = sanitizeUrl(rawCurrentUrl);
 
   // -------------------------------------------------------------------------
   // 2. Recognized CDN & Infrastructure Host Signatures
@@ -103,7 +253,6 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
   // 3. Harvest Performance Resource Timing Entries with Priority Ranking
   // -------------------------------------------------------------------------
   interface PriorityItem {
-    url: string;
     sanitizedUrl: string;
     priority: number; // 1 = Script/Bundle, 2 = Stylesheet, 3 = Fetch/XHR/Beacon, 4 = Frame, 5 = Media/Other
     initiatorType?: string;
@@ -201,9 +350,9 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
         const protocol = entry.nextHopProtocol || undefined;
         if (protocol) protocolsSet.add(protocol);
 
-        // Check CDN matches
+        // Check CDN matches against sanitized URL (host & path are preserved)
         for (let c = 0; c < CDN_PATTERNS.length; c++) {
-          if (CDN_PATTERNS[c].pattern.test(rawName)) {
+          if (CDN_PATTERNS[c].pattern.test(clean)) {
             detectedCdnSet.add(CDN_PATTERNS[c].id);
           }
         }
@@ -235,9 +384,8 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
         }
 
         priorityItems.push({
-          url: rawName,
           sanitizedUrl: clean,
-          priority: determineResourcePriority(rawName, initiator),
+          priority: determineResourcePriority(clean, initiator),
           initiatorType: initiator,
           protocol,
           serverTiming: entryServerTiming,
@@ -258,7 +406,6 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
           protocolsSet.add(nav.nextHopProtocol);
         }
         if (Array.isArray(nav.serverTiming)) {
-          const safeCurrentUrl = sanitizeUrl(currentUrl) || currentUrl.split('?')[0];
           for (let st = 0; st < nav.serverTiming.length; st++) {
             const item = nav.serverTiming[st];
             if (item && item.name) {
@@ -313,7 +460,6 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
         if (!seenUrls.has(clean)) {
           seenUrls.add(clean);
           priorityItems.push({
-            url: rawSrc,
             sanitizedUrl: clean,
             priority: 1, // High priority script
             initiatorType: 'script',
@@ -322,7 +468,7 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
 
         // Check CDN matches
         for (let c = 0; c < CDN_PATTERNS.length; c++) {
-          if (CDN_PATTERNS[c].pattern.test(rawSrc)) {
+          if (CDN_PATTERNS[c].pattern.test(clean)) {
             detectedCdnSet.add(CDN_PATTERNS[c].id);
           }
         }
@@ -375,7 +521,6 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
           seenUrls.add(clean);
           const priority = (rel === 'stylesheet' || asVal === 'style' || asVal === 'script') ? 2 : 4;
           priorityItems.push({
-            url: rawHref,
             sanitizedUrl: clean,
             priority,
             initiatorType: rel === 'stylesheet' ? 'css' : 'link',
@@ -384,7 +529,7 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
 
         // Check CDN matches
         for (let c = 0; c < CDN_PATTERNS.length; c++) {
-          if (CDN_PATTERNS[c].pattern.test(rawHref)) {
+          if (CDN_PATTERNS[c].pattern.test(clean)) {
             detectedCdnSet.add(CDN_PATTERNS[c].id);
           }
         }
@@ -413,14 +558,13 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
         if (clean && !seenUrls.has(clean)) {
           seenUrls.add(clean);
           priorityItems.push({
-            url: rawSrc,
             sanitizedUrl: clean,
             priority: 4,
             initiatorType: 'iframe',
           });
 
           for (let c = 0; c < CDN_PATTERNS.length; c++) {
-            if (CDN_PATTERNS[c].pattern.test(rawSrc)) {
+            if (CDN_PATTERNS[c].pattern.test(clean)) {
               detectedCdnSet.add(CDN_PATTERNS[c].id);
             }
           }
@@ -455,7 +599,6 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
     }
 
     resourceEntries.push({
-      url: item.url,
       sanitizedUrl: item.sanitizedUrl,
       initiatorType: item.initiatorType,
       protocol: item.protocol,
@@ -465,7 +608,7 @@ export function harvestNetworkSignals(options?: NetworkProbeOptions): NetworkPro
   }
 
   return {
-    url: currentUrl,
+    url: safeCurrentUrl,
     resources: finalResources,
     resourceEntries,
     serverTimings: collectedServerTimings.length > 0 ? collectedServerTimings : undefined,

@@ -1,0 +1,57 @@
+warning: in the working copy of 'CHANGELOG.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/PRIVACY.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/web/src/build.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/web/src/index.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/web/src/sitemap.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/package-stable.ps1', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/rules/ecommerce.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/rules/frameworks.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/rules/infrastructure.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/schema/compiler.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/schema/evaluator.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/schema/types.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/types.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/popup/hooks/useScanner.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/popup/utils/formatters.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/web/web-platform.test.ts', LF will be replaced by CRLF the next time Git touches it
+ CHANGELOG.md                               |  18 [32m+++[m
+ canvas.html                                |  17 [31m--[m
+ docs/PRIVACY.md                            |  27 [32m++[m[31m--[m
+ package.json                               |   2 [32m+[m[31m-[m
+ packages/web/src/build.ts                  |  15 [32m+[m[31m-[m
+ packages/web/src/index.ts                  |   1 [32m+[m
+ packages/web/src/sitemap.ts                |   1 [32m+[m
+ packages/web/src/templates/layout.ts       |   4 [32m+[m[31m-[m
+ public/manifest.json                       |   2 [32m+[m[31m-[m
+ scripts/package-stable.ps1                 | 144 [32m+++++++++++++++[m[31m--[m
+ src/canvas/components/CanvasGraph.tsx      |  33 [32m++[m[31m--[m
+ src/canvas/index.ts                        |   1 [32m+[m
+ src/canvas/main.tsx                        |   1 [32m+[m
+ src/engine/rules/ecommerce.ts              |   7 [32m+[m[31m-[m
+ src/engine/rules/frameworks.ts             |   5 [32m+[m[31m-[m
+ src/engine/rules/infrastructure.ts         |  23 [32m+++[m
+ src/engine/rules/libraries.ts              |   6 [32m+[m[31m-[m
+ src/engine/schema/compiler.ts              |  66 [32m+++++++[m[31m-[m
+ src/engine/schema/definitions.ts           | 243 [32m+++++++++++++++++++++++++++[m[31m--[m
+ src/engine/schema/evaluator.ts             |  45 [32m+++++[m[31m-[m
+ src/engine/schema/types.ts                 |   1 [32m+[m
+ src/engine/types.ts                        |  37 [32m+++++[m
+ src/engine/version.ts                      |  15 [32m+[m[31m-[m
+ src/extension/background/service-worker.ts | 177 [32m++++++++++++++++++++[m[31m-[m
+ src/extension/content/isolated-probe.ts    | 217 [32m+++++++++++++++++++++++++[m[31m-[m
+ src/extension/content/main-probe.ts        | 107 [32m++++++++++++[m[31m-[m
+ src/extension/storage/history.ts           |   5 [32m+[m[31m-[m
+ src/popup/App.tsx                          |  68 [32m++++++[m[31m--[m
+ src/popup/components/EvidenceDrawer.tsx    | 216 [32m+++++++++++++[m[31m------------[m
+ src/popup/components/FooterActions.tsx     |   2 [32m+[m[31m-[m
+ src/popup/components/Header.tsx            |   7 [32m+[m[31m-[m
+ src/popup/components/HistoryModal.tsx      |  13 [32m+[m[31m-[m
+ src/popup/components/MetricsBanner.tsx     |  10 [32m++[m
+ src/popup/components/TechCard.tsx          |  79 [32m++++++++[m[31m--[m
+ src/popup/hooks/useScanner.ts              |  50 [32m++++++[m
+ src/popup/utils/formatters.ts              |  21 [32m+++[m
+ tests/engine/fixtures-runner.test.ts       |   6 [32m+[m
+ tests/web/web-platform.test.ts             |  28 [32m+++[m[31m-[m
+ vite.config.ts                             |   8 [32m+[m[31m-[m
+ 39 files changed, 1476 insertions(+), 252 deletions(-)

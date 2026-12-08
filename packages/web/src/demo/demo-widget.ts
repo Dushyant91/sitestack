@@ -448,12 +448,16 @@ export function renderDemoScript(): string {
           '    <div class="flex flex-wrap items-center gap-2 mb-1">',
           '      <span class="text-xs font-mono uppercase font-bold text-indigo-600 dark:text-indigo-400">' + escapeText(tech.categoryLabel) + '</span>',
           '      ' + (tech.version ? '<span class="text-xs font-mono text-slate-400">v' + escapeText(tech.version) + '</span>' : ''),
-          '      <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">' + escapeText(tech.confidenceTier) + ' Tier: Multi-Signal Verified</span>',
+          '      <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ' +
+            (tech.confidenceTier === 'High'
+              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60') +
+          '">' + escapeText(tech.confidenceTier) + ' Tier: Multi-Signal Verified</span>',
           '    </div>',
           '    <h4 class="text-xl font-black text-slate-900 dark:text-white">' + escapeText(tech.name) + '</h4>',
           '    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">' + escapeText(tech.summary) + '</p>',
           '  </div>',
-          '  <a href="' + escapeText(tech.website) + '" target="_blank" rel="noopener noreferrer" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-indigo-600 transition shrink-0" title="Visit official site">',
+          '  <a href="' + escapeText(tech.website) + '" target="_blank" rel="noopener noreferrer" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition shrink-0" title="Visit official site">',
           '    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>',
           '  </a>',
           '</div>',
@@ -483,8 +487,12 @@ export function renderDemoScript(): string {
             '<tr class="hover:bg-slate-50/50 dark:hover:bg-slate-900/50 transition-colors">',
             '  <td class="py-2.5 px-4 font-bold text-slate-900 dark:text-white font-mono">' + escapeText(t.name) + '</td>',
             '  <td class="py-2.5 px-4 text-slate-600 dark:text-slate-400 uppercase font-mono text-[11px]">' + escapeText(t.categoryLabel) + '</td>',
-            '  <td class="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">' + (t.version ? 'v' + escapeText(t.version) : '<span class="text-slate-400 italic">undetected</span>') + '</td>',
-            '  <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">' + escapeText(t.confidenceTier) + '</span></td>',
+            '  <td class="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">' + (t.version ? 'v' + escapeText(t.version) : '<span class="text-slate-400 dark:text-slate-500 italic">undetected</span>') + '</td>',
+            '  <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ' +
+              (t.confidenceTier === 'High'
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300') +
+            '">' + escapeText(t.confidenceTier) + '</span></td>',
             '  <td class="py-2.5 px-4 text-slate-500 dark:text-slate-400 capitalize">' + escapeText(t.detectionType) + '</td>',
             '</tr>'
           ].join('');

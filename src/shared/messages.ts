@@ -92,7 +92,9 @@ export function validateScannableUrl(url: string | undefined): {
   if (
     trimmed.startsWith('chrome-error://') ||
     trimmed.startsWith('edge-error://') ||
-    trimmed.startsWith('brave-error://')
+    trimmed.startsWith('brave-error://') ||
+    trimmed.startsWith('about:neterror') ||
+    trimmed.startsWith('about:certerror')
   ) {
     return {
       scannable: false,
@@ -104,13 +106,16 @@ export function validateScannableUrl(url: string | undefined): {
   if (
     trimmed.startsWith('chrome://') ||
     trimmed.startsWith('chrome-extension://') ||
+    trimmed.startsWith('moz-extension://') ||
+    trimmed.startsWith('resource://') ||
     trimmed.startsWith('devtools://') ||
     trimmed.startsWith('edge://') ||
     trimmed.startsWith('brave://') ||
     trimmed.startsWith('about:') ||
     trimmed.startsWith('view-source:') ||
     trimmed.startsWith('https://chromewebstore.google.com') ||
-    trimmed.startsWith('https://chrome.google.com/webstore')
+    trimmed.startsWith('https://chrome.google.com/webstore') ||
+    trimmed.startsWith('https://addons.mozilla.org')
   ) {
     return {
       scannable: false,

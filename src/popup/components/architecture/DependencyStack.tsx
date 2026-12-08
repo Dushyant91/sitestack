@@ -42,15 +42,15 @@ export const DependencyStack: React.FC<DependencyStackProps> = ({
   }
 
   return (
-    <div className="rounded-xl bg-white/[0.015] border border-white/[0.08] p-3 space-y-2 relative overflow-hidden">
+    <div className="rounded-xl bg-[var(--ss-bg-secondary)] border border-[var(--ss-border)] p-3 space-y-2 relative overflow-hidden">
       {/* Stack Header */}
-      <div className="flex items-center justify-between pb-1.5 border-b border-white/[0.05] text-[10px] select-none">
+      <div className="flex items-center justify-between pb-1.5 border-b border-[var(--ss-border)] text-[10px] select-none">
         <div className="flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-          <span className="font-semibold text-zinc-200 tracking-tight">{stackTitle}</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
+          <span className="font-semibold text-zinc-900 dark:text-zinc-200 tracking-tight">{stackTitle}</span>
           <span className="text-zinc-500 font-mono text-[9px]">(Cluster #{clusterId})</span>
         </div>
-        <span className="text-[9px] font-mono text-zinc-400">
+        <span className="text-[9px] font-mono text-zinc-600 dark:text-zinc-400">
           {sortedNodes.length} {sortedNodes.length === 1 ? 'node' : 'nodes'}
         </span>
       </div>

@@ -17,14 +17,13 @@ import {
   GitFork,
   Link2,
   Keyboard,
-  Sun,
-  Moon,
 } from 'lucide-react';
 import { ArchitectureGraph } from '../../engine/architecture/graph/types';
 import { ScanResult } from '../../engine/types';
 import { CanvasViewport, VisualDiffFilter } from '../types';
 import { CanvasExportMenu } from './CanvasExportMenu';
 import { SiteStackLogo } from '../../popup/components/SiteStackLogo';
+import { ThemeToggle } from '../../shared/components/ThemeToggle';
 
 export interface CanvasHeaderProps {
   readonly graph: ArchitectureGraph | null;
@@ -138,7 +137,7 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({
         {isComparisonMode ? (
           <div className="flex items-center gap-2">
             <div className="flex items-baseline gap-1.5 text-xs font-mono">
-              <span className="font-bold text-cyan-400 truncate max-w-[150px] sm:max-w-[190px]" title={domainA}>
+              <span className={`font-bold truncate max-w-[150px] sm:max-w-[190px] ${isLight ? 'text-cyan-700' : 'text-cyan-400'}`} title={domainA}>
                 {domainA || 'Scan A'}
               </span>
               {timestampA && (
@@ -147,7 +146,7 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({
                 </span>
               )}
               <span className="text-zinc-500 font-bold text-[10px] px-0.5">VS</span>
-              <span className="font-bold text-purple-400 truncate max-w-[150px] sm:max-w-[190px]" title={domainB}>
+              <span className={`font-bold truncate max-w-[150px] sm:max-w-[190px] ${isLight ? 'text-purple-700' : 'text-purple-400'}`} title={domainB}>
                 {domainB || 'Scan B'}
               </span>
               {timestampB && (
@@ -460,22 +459,7 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({
 
         {/* Theme Toggle (Light / Dark) */}
         {onToggleTheme && (
-          <button
-            onClick={onToggleTheme}
-            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-              isLight
-                ? 'bg-slate-50 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-100'
-                : 'bg-white/[0.04] border-white/[0.08] text-amber-300 hover:text-white hover:bg-white/[0.08]'
-            } focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none`}
-            title={isLight ? 'Switch to Night Mode (Dark)' : 'Switch to Day Mode (Light)'}
-            aria-label={isLight ? 'Switch to Night Mode (Dark)' : 'Switch to Day Mode (Light)'}
-          >
-            {isLight ? (
-              <Moon className="w-3.5 h-3.5" />
-            ) : (
-              <Sun className="w-3.5 h-3.5" />
-            )}
-          </button>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} size="sm" />
         )}
 
         <div className={`h-4 w-px mx-0.5 ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />

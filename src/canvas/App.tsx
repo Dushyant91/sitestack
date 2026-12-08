@@ -25,6 +25,8 @@ import { CanvasGraph } from './components/CanvasGraph';
 import { CanvasInspector } from './components/CanvasInspector';
 import { CanvasEmptyState } from './components/CanvasEmptyState';
 import { SiteStackLogo } from '../popup/components/SiteStackLogo';
+import { useExtensionTheme } from '../shared/useExtensionTheme';
+import { LEGACY_CANVAS_THEME_STORAGE_KEY } from '../shared/theme';
 
 export interface CanvasAppProps {
   /** Optional pre-loaded scan result for direct embedding or tests */
@@ -58,54 +60,10 @@ export const App: React.FC<CanvasAppProps> = ({
   const [isFallbackNoticeDismissed, setIsFallbackNoticeDismissed] = useState<boolean>(false);
   const [selectedNode, setSelectedNode] = useState<ArchitectureGraphNode | null>(null);
 
-  // Theme Management (Light / Dark) for Architecture Canvas
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    try {
-      const saved = localStorage.getItem('sitestack_canvas_theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-      if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-        return 'light';
-      }
-    } catch (e) {}
-    return 'dark';
+  // Theme Management (Light / Dark) shared with extension popup via extension storage
+  const { theme, toggleTheme: handleToggleTheme } = useExtensionTheme({
+    cacheKey: LEGACY_CANVAS_THEME_STORAGE_KEY,
   });
-
-  // Sync with chrome.storage if available
-  useEffect(() => {
-    try {
-      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-        chrome.storage.local.get(['sitestack_canvas_theme'], (res) => {
-          if (res?.sitestack_canvas_theme === 'dark' || res?.sitestack_canvas_theme === 'light') {
-            setTheme(res.sitestack_canvas_theme);
-          }
-        });
-      }
-    } catch (e) {}
-  }, []);
-
-  // Update root document element class whenever theme changes
-  useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('light');
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-    }
-  }, [theme]);
-
-  const handleToggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      try {
-        localStorage.setItem('sitestack_canvas_theme', next);
-        if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-          chrome.storage.local.set({ sitestack_canvas_theme: next });
-        }
-      } catch (e) {}
-      return next;
-    });
-  }, []);
 
   const [filters, setFilters] = useState<CanvasFilterState>({
     searchQuery: '',

@@ -1,0 +1,79 @@
+/**
+ * SiteStack Shared Theme Design System — Centralized Color Tokens
+ *
+ * Defines light and dark theme variables reused across:
+ * - Chrome Extension (Popup & Architecture Canvas)
+ * - Firefox Extension (Popup & Architecture Canvas)
+ * - Public Website (packages/web)
+ */
+
+:root,
+html.light {
+  color-scheme: light;
+
+  /* Core Surfaces */
+  --ss-bg-primary: #ffffff;
+  --ss-bg-secondary: #f5f6f8;
+  --ss-bg-surface: #f8fafc;
+  --ss-bg-card: #ffffff;
+  --ss-bg-card-hover: #f8fafc;
+  --ss-bg-elevated: #ffffff;
+  --ss-bg-input: #f8fafc;
+  --ss-bg-overlay: rgba(255, 255, 255, 0.96);
+
+  /* Text Hierarchy */
+  --ss-text-primary: #171717;
+  --ss-text-secondary: #52525b;
+  --ss-text-muted: #71717a;
+
+  /* Borders */
+  --ss-border: #e5e7eb;
+  --ss-border-subtle: #f1f5f9;
+  --ss-border-strong: #d1d5db;
+
+  /* Brand & Interactive Accents */
+  --ss-accent: #4f46e5;
+  --ss-accent-hover: #4338ca;
+  --ss-accent-soft: #eef2ff;
+  --ss-accent-border: #c7d2fe;
+  --ss-accent-text: #4338ca;
+
+  /* Scrollbars */
+  --ss-scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --ss-scrollbar-thumb-hover: rgba(15, 23, 42, 0.3);
+}
+
+html.dark {
+  color-scheme: dark;
+
+  /* Core Surfaces */
+  --ss-bg-primary: #111318;
+  --ss-bg-secondary: #1a1d24;
+  --ss-bg-surface: #151820;
+  --ss-bg-card: #1e222b;
+  --ss-bg-card-hover: #242934;
+  --ss-bg-elevated: #1a1d24;
+  --ss-bg-input: #171a21;
+  --ss-bg-overlay: rgba(17, 19, 24, 0.96);
+
+  /* Text Hierarchy */
+  --ss-text-primary: #f5f5f5;
+  --ss-text-secondary: #a1a1aa;
+  --ss-text-muted: #71717a;
+
+  /* Borders */
+  --ss-border: #30343d;
+  --ss-border-subtle: rgba(255, 255, 255, 0.06);
+  --ss-border-strong: #3f4451;
+
+  /* Brand & Interactive Accents */
+  --ss-accent: #6366f1;
+  --ss-accent-hover: #818cf8;
+  --ss-accent-soft: rgba(99, 102, 241, 0.15);
+  --ss-accent-border: rgba(99, 102, 241, 0.35);
+  --ss-accent-text: #a5b4fc;
+
+  /* Scrollbars */
+  --ss-scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --ss-scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+}

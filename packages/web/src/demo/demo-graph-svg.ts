@@ -107,14 +107,14 @@ export function renderDemoGraphSvg(archetype: DemoWebsiteArchetype): string {
           width="76"
           height="20"
           rx="10"
-          class="fill-slate-900/90 dark:fill-slate-800/95 stroke-indigo-500/30 dark:stroke-indigo-400/30"
+          class="fill-white/95 dark:fill-slate-800/95 stroke-indigo-300 dark:stroke-indigo-400/30"
           stroke-width="1"
         />
         <text
           x="${midX}"
           y="${midY + 3.5}"
           text-anchor="middle"
-          class="text-[9px] font-mono font-bold fill-indigo-300 dark:fill-indigo-300 tracking-wider uppercase select-none pointer-events-none"
+          class="text-[9px] font-mono font-bold fill-indigo-700 dark:fill-indigo-300 tracking-wider uppercase select-none pointer-events-none"
         >
           ${rel.typeLabel}
         </text>

@@ -38,7 +38,7 @@ export const CanvasEmptyState: React.FC<CanvasEmptyStateProps> = ({
           <SiteStackLogo size={56} showGlow={!isLight} className="shadow-2xl" />
           {isMissing && (
             <div
-              className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center border-2 border-slate-900 shadow"
+              className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center border-2 ${isLight ? 'border-white' : 'border-slate-900'} shadow`}
               title="Scan not found"
             >
               <AlertCircle className="w-3 h-3" />
@@ -46,7 +46,7 @@ export const CanvasEmptyState: React.FC<CanvasEmptyStateProps> = ({
           )}
           {isExpired && (
             <div
-              className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center border-2 border-slate-900 shadow"
+              className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center border-2 ${isLight ? 'border-white' : 'border-slate-900'} shadow`}
               title="Launch session expired"
             >
               <Clock className="w-3 h-3" />

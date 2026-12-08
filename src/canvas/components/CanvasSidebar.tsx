@@ -184,7 +184,9 @@ export const CanvasSidebar: React.FC<CanvasSidebarProps> = ({
                 onChange={(e) =>
                   onFiltersChange({ ...filters, showDirect: e.target.checked })
                 }
-                className="w-3.5 h-3.5 rounded bg-zinc-900 border-zinc-700 text-emerald-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                className={`w-3.5 h-3.5 rounded text-emerald-500 focus:ring-0 focus:ring-offset-0 cursor-pointer ${
+                  isLight ? 'bg-white border-slate-300' : 'bg-zinc-900 border-zinc-700'
+                }`}
               />
               <span className={`flex items-center gap-1.5 font-medium ${isLight ? 'text-slate-800' : 'text-zinc-200'}`}>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
@@ -207,7 +209,9 @@ export const CanvasSidebar: React.FC<CanvasSidebarProps> = ({
                 onChange={(e) =>
                   onFiltersChange({ ...filters, showInferred: e.target.checked })
                 }
-                className="w-3.5 h-3.5 rounded bg-zinc-900 border-zinc-700 text-purple-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                className={`w-3.5 h-3.5 rounded text-purple-500 focus:ring-0 focus:ring-offset-0 cursor-pointer ${
+                  isLight ? 'bg-white border-slate-300' : 'bg-zinc-900 border-zinc-700'
+                }`}
               />
               <span className={`flex items-center gap-1.5 font-medium ${isLight ? 'text-slate-800' : 'text-zinc-200'}`}>
                 <span className="w-2 h-2 rounded-full bg-purple-400 inline-block" />
@@ -230,7 +234,9 @@ export const CanvasSidebar: React.FC<CanvasSidebarProps> = ({
                 onChange={(e) =>
                   onFiltersChange({ ...filters, showUnverified: e.target.checked })
                 }
-                className="w-3.5 h-3.5 rounded bg-zinc-900 border-zinc-700 text-amber-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                className={`w-3.5 h-3.5 rounded text-amber-500 focus:ring-0 focus:ring-offset-0 cursor-pointer ${
+                  isLight ? 'bg-white border-slate-300' : 'bg-zinc-900 border-zinc-700'
+                }`}
               />
               <span className={`flex items-center gap-1.5 font-medium ${isLight ? 'text-slate-800' : 'text-zinc-200'}`}>
                 <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />
@@ -373,7 +379,9 @@ export const CanvasSidebar: React.FC<CanvasSidebarProps> = ({
                 onClick={() => onSelectNode(node)}
                 className={`w-full text-left px-2 py-1 rounded text-[11px] transition-colors flex items-center justify-between group cursor-pointer ${
                   isSelected
-                    ? 'bg-indigo-600/30 text-indigo-300 font-semibold border border-indigo-500/40'
+                    ? isLight
+                      ? 'bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200'
+                      : 'bg-indigo-600/30 text-indigo-300 font-semibold border border-indigo-500/40'
                     : isLight
                     ? 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                     : 'text-zinc-300 hover:bg-white/[0.04] hover:text-white'
