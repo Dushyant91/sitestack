@@ -2,19 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+@import "../../../../src/shared/theme-tokens.css";
+
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
   html.dark {
-    background-color: #020617; /* slate-950 */
-    color: #f8fafc;
+    background-color: var(--ss-bg-primary);
+    color: var(--ss-text-primary);
     color-scheme: dark;
   }
   html:not(.dark) {
-    background-color: #f8fafc; /* slate-50 */
-    color: #0f172a;
+    background-color: var(--ss-bg-secondary);
+    color: var(--ss-text-primary);
     color-scheme: light;
   }
 }

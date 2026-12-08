@@ -14,6 +14,12 @@
  */
 
 import { ScanResult, DetectedTechnology } from '../engine/types';
+import {
+  getExtensionApi,
+  storageLocalGet,
+  storageLocalRemove,
+  storageLocalSet,
+} from '../shared/browser-api';
 
 export const CANVAS_TRANSFER_PREFIX = 'sitestack_canvas_transfer_';
 export const CANVAS_DIFF_TRANSFER_PREFIX = 'sitestack_canvas_diff_';
@@ -91,64 +97,61 @@ export function validateCanvasDiffTransferPayload(data: unknown): CanvasDiffTran
 }
 
 /**
- * Prune expired or excessive canvas launch records from chrome.storage.local.
+ * Prune expired or excessive canvas launch records from extension local storage.
  */
 export async function pruneExpiredLaunchRecords(): Promise<number> {
-  if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) {
+  const api = getExtensionApi();
+  if (!api?.storage?.local) {
     return 0;
   }
 
-  return new Promise<number>((resolve) => {
-    chrome.storage.local.get(null, (allData) => {
-      if (chrome.runtime?.lastError || !allData) {
-        resolve(0);
-        return;
-      }
+  try {
+    const allData = await storageLocalGet(null);
+    if (!allData) return 0;
 
-      const now = Date.now();
-      const transferKeys: { key: string; createdAt: number; expiresAt: number }[] = [];
-      const keysToRemove: string[] = [];
+    const now = Date.now();
+    const transferKeys: { key: string; createdAt: number; expiresAt: number }[] = [];
+    const keysToRemove: string[] = [];
 
-      for (const [key, value] of Object.entries(allData)) {
-        if (key.startsWith(CANVAS_TRANSFER_PREFIX) || key.startsWith(CANVAS_DIFF_TRANSFER_PREFIX)) {
-          const validated = key.startsWith(CANVAS_DIFF_TRANSFER_PREFIX)
-            ? validateCanvasDiffTransferPayload(value)
-            : validateCanvasTransferPayload(value);
-          if (!validated || validated.expiresAt <= now) {
-            keysToRemove.push(key);
-          } else {
-            transferKeys.push({
-              key,
-              createdAt: validated.createdAt,
-              expiresAt: validated.expiresAt,
-            });
-          }
+    for (const [key, value] of Object.entries(allData)) {
+      if (key.startsWith(CANVAS_TRANSFER_PREFIX) || key.startsWith(CANVAS_DIFF_TRANSFER_PREFIX)) {
+        const validated = key.startsWith(CANVAS_DIFF_TRANSFER_PREFIX)
+          ? validateCanvasDiffTransferPayload(value)
+          : validateCanvasTransferPayload(value);
+        if (!validated || validated.expiresAt <= now) {
+          keysToRemove.push(key);
+        } else {
+          transferKeys.push({
+            key,
+            createdAt: validated.createdAt,
+            expiresAt: validated.expiresAt,
+          });
         }
       }
+    }
 
-      // If active records exceed bound, drop the oldest records
-      if (transferKeys.length > MAX_STORED_LAUNCH_RECORDS) {
-        transferKeys.sort((a, b) => a.createdAt - b.createdAt);
-        const excessCount = transferKeys.length - MAX_STORED_LAUNCH_RECORDS;
-        for (let i = 0; i < excessCount; i++) {
-          keysToRemove.push(transferKeys[i].key);
-        }
+    // If active records exceed bound, drop the oldest records
+    if (transferKeys.length > MAX_STORED_LAUNCH_RECORDS) {
+      transferKeys.sort((a, b) => a.createdAt - b.createdAt);
+      const excessCount = transferKeys.length - MAX_STORED_LAUNCH_RECORDS;
+      for (let i = 0; i < excessCount; i++) {
+        keysToRemove.push(transferKeys[i].key);
       }
+    }
 
-      if (keysToRemove.length === 0) {
-        resolve(0);
-        return;
-      }
+    if (keysToRemove.length === 0) {
+      return 0;
+    }
 
-      chrome.storage.local.remove(keysToRemove, () => {
-        resolve(keysToRemove.length);
-      });
-    });
-  });
+    await storageLocalRemove(keysToRemove);
+    return keysToRemove.length;
+  } catch {
+    return 0;
+  }
 }
 
 /**
- * Package and store an active scan result for canvas launch in chrome.storage.local.
+ * Package and store an active scan result for canvas launch in extension local storage.
  * Returns the unique launchId to append as a URL parameter.
  */
 export async function createCanvasLaunchRecord(scanResult: ScanResult): Promise<string> {
@@ -175,17 +178,10 @@ export async function createCanvasLaunchRecord(scanResult: ScanResult): Promise<
   };
 
   const key = `${CANVAS_TRANSFER_PREFIX}${launchId}`;
+  const api = getExtensionApi();
 
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-    await new Promise<void>((resolve, reject) => {
-      chrome.storage.local.set({ [key]: payload }, () => {
-        if (chrome.runtime?.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-        } else {
-          resolve();
-        }
-      });
-    });
+  if (api?.storage?.local) {
+    await storageLocalSet({ [key]: payload });
   } else {
     // Fallback for non-extension environments (mock/test/local preview)
     if (typeof sessionStorage !== 'undefined') {
@@ -203,19 +199,17 @@ export async function getCanvasLaunchRecord(launchId: string): Promise<CanvasTra
   if (!launchId || typeof launchId !== 'string') return null;
 
   const key = `${CANVAS_TRANSFER_PREFIX}${launchId}`;
+  const api = getExtensionApi();
 
   let rawData: unknown = null;
 
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-    rawData = await new Promise<unknown>((resolve) => {
-      chrome.storage.local.get([key], (items) => {
-        if (chrome.runtime?.lastError || !items) {
-          resolve(null);
-        } else {
-          resolve(items[key] || null);
-        }
-      });
-    });
+  if (api?.storage?.local) {
+    try {
+      const items = await storageLocalGet([key]);
+      rawData = items ? items[key] || null : null;
+    } catch {
+      rawData = null;
+    }
   } else if (typeof sessionStorage !== 'undefined') {
     const item = sessionStorage.getItem(key);
     if (item) {
@@ -232,8 +226,8 @@ export async function getCanvasLaunchRecord(launchId: string): Promise<CanvasTra
 
   // Check TTL expiration
   if (Date.now() > payload.expiresAt) {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      chrome.storage.local.remove([key], () => {});
+    if (api?.storage?.local) {
+      storageLocalRemove([key]).catch(() => {});
     }
     return null;
   }
@@ -245,45 +239,43 @@ export async function getCanvasLaunchRecord(launchId: string): Promise<CanvasTra
  * Optional fallback: retrieve the most recent scan from extension history.
  */
 export async function getFallbackHistoryScan(targetDomain?: string): Promise<ScanResult | null> {
-  if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) {
+  const api = getExtensionApi();
+  if (!api?.storage?.local) {
     return null;
   }
 
-  return new Promise<ScanResult | null>((resolve) => {
-    chrome.storage.local.get(['sitestack_history'], (items) => {
-      if (chrome.runtime?.lastError || !items || !Array.isArray(items.sitestack_history)) {
-        resolve(null);
-        return;
-      }
+  try {
+    const items = await storageLocalGet(['sitestack_history']);
+    if (!items || !Array.isArray(items.sitestack_history)) {
+      return null;
+    }
 
-      const history = items.sitestack_history as ScanResult[];
-      if (history.length === 0) {
-        resolve(null);
-        return;
-      }
+    const history = items.sitestack_history as ScanResult[];
+    if (history.length === 0) {
+      return null;
+    }
 
-      if (targetDomain) {
-        const match = history.find(
-          (s) => s.domain?.toLowerCase() === targetDomain.toLowerCase()
-        );
-        if (match) {
-          resolve(match);
-          return;
-        }
-        // If a specific targetDomain was requested but not found in history,
-        // do NOT substitute an arbitrary different domain.
-        resolve(null);
-        return;
+    if (targetDomain) {
+      const match = history.find(
+        (s) => s.domain?.toLowerCase() === targetDomain.toLowerCase()
+      );
+      if (match) {
+        return match;
       }
+      // If a specific targetDomain was requested but not found in history,
+      // do NOT substitute an arbitrary different domain.
+      return null;
+    }
 
-      // Return most recent overall only if no targetDomain was specified
-      resolve(history[0] || null);
-    });
-  });
+    // Return most recent overall only if no targetDomain was specified
+    return history[0] || null;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Package and store two scans for visual diff launch in chrome.storage.local.
+ * Package and store two scans for visual diff launch in extension local storage.
  * Returns the unique diffLaunchId to append as a URL parameter.
  */
 export async function createCanvasDiffLaunchRecord(
@@ -310,17 +302,10 @@ export async function createCanvasDiffLaunchRecord(
   };
 
   const key = `${CANVAS_DIFF_TRANSFER_PREFIX}${diffLaunchId}`;
+  const api = getExtensionApi();
 
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-    await new Promise<void>((resolve, reject) => {
-      chrome.storage.local.set({ [key]: payload }, () => {
-        if (chrome.runtime?.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-        } else {
-          resolve();
-        }
-      });
-    });
+  if (api?.storage?.local) {
+    await storageLocalSet({ [key]: payload });
   } else {
     // Fallback for non-extension environments (mock/test/local preview)
     if (typeof sessionStorage !== 'undefined') {
@@ -340,19 +325,17 @@ export async function getCanvasDiffLaunchRecord(
   if (!diffLaunchId || typeof diffLaunchId !== 'string') return null;
 
   const key = `${CANVAS_DIFF_TRANSFER_PREFIX}${diffLaunchId}`;
+  const api = getExtensionApi();
 
   let rawData: unknown = null;
 
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-    rawData = await new Promise<unknown>((resolve) => {
-      chrome.storage.local.get([key], (items) => {
-        if (chrome.runtime?.lastError || !items) {
-          resolve(null);
-        } else {
-          resolve(items[key] || null);
-        }
-      });
-    });
+  if (api?.storage?.local) {
+    try {
+      const items = await storageLocalGet([key]);
+      rawData = items ? items[key] || null : null;
+    } catch {
+      rawData = null;
+    }
   } else if (typeof sessionStorage !== 'undefined') {
     const item = sessionStorage.getItem(key);
     if (item) {
@@ -369,8 +352,8 @@ export async function getCanvasDiffLaunchRecord(
 
   // Check TTL expiration
   if (Date.now() > payload.expiresAt) {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      chrome.storage.local.remove([key], () => {});
+    if (api?.storage?.local) {
+      storageLocalRemove([key]).catch(() => {});
     }
     return null;
   }

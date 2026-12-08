@@ -197,13 +197,13 @@ export const CanvasInspector: React.FC<CanvasInspectorProps> = ({
                   ? (isLight ? 'bg-slate-100/60 border-slate-200 opacity-60' : 'bg-white/[0.02] border-white/[0.04] opacity-50')
                   : (isLight ? 'bg-white border-cyan-200' : 'bg-cyan-950/20 border-cyan-500/25')
               }`}>
-                <div className="text-[9px] font-bold text-cyan-400 truncate mb-1">
+                <div className={`text-[9px] font-bold truncate mb-1 ${isLight ? 'text-cyan-700' : 'text-cyan-400'}`}>
                   {diffMeta.leftDomain}
                 </div>
                 <div className="text-[10px]">
                   Version: <strong className={diffMeta.leftVersion ? (isLight ? 'text-slate-900' : 'text-white') : 'text-zinc-500 italic'}>{diffMeta.leftVersion || 'Undetected'}</strong>
                 </div>
-                <div className="text-[10px] text-zinc-400">
+                <div className={`text-[10px] ${isLight ? 'text-slate-500' : 'text-zinc-400'}`}>
                   {diffMeta.leftScore !== undefined ? `${diffMeta.leftScore}% (${diffMeta.leftTier})` : 'Absent'}
                 </div>
               </div>
@@ -214,13 +214,13 @@ export const CanvasInspector: React.FC<CanvasInspectorProps> = ({
                   ? (isLight ? 'bg-slate-100/60 border-slate-200 opacity-60' : 'bg-white/[0.02] border-white/[0.04] opacity-50')
                   : (isLight ? 'bg-white border-purple-200' : 'bg-purple-950/20 border-purple-500/25')
               }`}>
-                <div className="text-[9px] font-bold text-purple-400 truncate mb-1">
+                <div className={`text-[9px] font-bold truncate mb-1 ${isLight ? 'text-purple-700' : 'text-purple-400'}`}>
                   {diffMeta.rightDomain}
                 </div>
                 <div className="text-[10px]">
                   Version: <strong className={diffMeta.rightVersion ? (isLight ? 'text-slate-900' : 'text-white') : 'text-zinc-500 italic'}>{diffMeta.rightVersion || 'Undetected'}</strong>
                 </div>
-                <div className="text-[10px] text-zinc-400">
+                <div className={`text-[10px] ${isLight ? 'text-slate-500' : 'text-zinc-400'}`}>
                   {diffMeta.rightScore !== undefined ? `${diffMeta.rightScore}% (${diffMeta.rightTier})` : 'Absent'}
                 </div>
               </div>
@@ -339,8 +339,12 @@ export const CanvasInspector: React.FC<CanvasInspectorProps> = ({
                   </div>
                   <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border font-semibold uppercase ${
                     edge.isInferred
-                      ? 'text-violet-300 bg-purple-500/20 border-purple-500/40'
-                      : 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
+                      ? isLight
+                        ? 'text-violet-700 bg-violet-50 border-violet-200'
+                        : 'text-violet-300 bg-purple-500/20 border-purple-500/40'
+                      : isLight
+                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                        : 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
                   }`}>
                     {edge.isInferred ? 'INFERRED' : (edge.label || edge.relationshipType)}
                   </span>
@@ -397,7 +401,7 @@ export const CanvasInspector: React.FC<CanvasInspectorProps> = ({
             <div className={`p-2.5 rounded-lg border text-[11px] leading-relaxed font-mono ${
               isLight ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-white/[0.02] border-white/[0.05] text-zinc-300'
             }`}>
-              <div className="font-semibold text-purple-400 mb-1">
+              <div className={`font-semibold mb-1 ${isLight ? 'text-purple-700' : 'text-purple-400'}`}>
                 Parent: {node.inferredProvenance.sourceTechnologyName || node.inferredProvenance.sourceTechnologyId}
               </div>
               <div className={`text-[10px] ${isLight ? 'text-slate-500' : 'text-zinc-400'}`}>

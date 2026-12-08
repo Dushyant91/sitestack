@@ -7,6 +7,7 @@ import {
   validateScannableUrl,
   ScanError,
 } from '../../shared/messages';
+import { getExtensionApi } from '../../shared/browser-api';
 import { harvestIsolatedSignals, IsolatedProbePayload } from '../content/isolated-probe';
 import { harvestMainSignals } from '../content/main-probe';
 import { harvestNetworkSignals, NetworkProbePayload } from '../content/network-probe';
@@ -165,20 +166,32 @@ export async function performTabScan(
   tabUrl: string,
   forceFresh = false
 ): Promise<ScanResult> {
+  const safeTabUrl = normalizeScanUrl(tabUrl) || tabUrl.split('#')[0].split('?')[0];
+
   // Pre-validate URL: never attempt script injection on restricted/unsupported pages
   const urlValidation = validateScannableUrl(tabUrl);
   if (!urlValidation.scannable) {
     const error: ScanError = {
       code: urlValidation.code || 'RESTRICTED_URL',
       message: urlValidation.message || 'Browser internal and system pages cannot be analyzed. SiteStack inspects regular websites (HTTP/HTTPS), not browser-internal pages.',
-      url: tabUrl,
+      url: safeTabUrl,
+    };
+    throw error;
+  }
+
+  const extApi = getExtensionApi();
+  if (!extApi?.scripting?.executeScript) {
+    const error: ScanError = {
+      code: 'INJECTION_FAILED',
+      message: 'Extension scripting API is unavailable in this browser context.',
+      url: safeTabUrl,
     };
     throw error;
   }
 
   // Check tab-specific session cache first if not forced fresh
   if (!forceFresh) {
-    const cached = await getTabScan(tabId, tabUrl);
+    const cached = await getTabScan(tabId, safeTabUrl);
     if (cached) {
       return cached;
     }
@@ -188,7 +201,7 @@ export async function performTabScan(
   if (activeScanTabs.has(tabId)) {
     // Wait briefly if scan is already in progress
     await new Promise((resolve) => setTimeout(resolve, 300));
-    const cached = await getTabScan(tabId, tabUrl);
+    const cached = await getTabScan(tabId, safeTabUrl);
     if (cached) return cached;
   }
 
@@ -198,7 +211,7 @@ export async function performTabScan(
     // 1. Execute Isolated World Probe (DOM & ResourceTiming)
     let isolatedPayload: IsolatedProbePayload;
     try {
-      const isolatedResults = await chrome.scripting.executeScript({
+      const isolatedResults = await extApi.scripting.executeScript({
         target: { tabId },
         func: harvestIsolatedSignals,
       });
@@ -211,11 +224,13 @@ export async function performTabScan(
     } catch (isolatedErr) {
       const errStr = String(isolatedErr);
 
-      // Check if error indicates a browser-generated error document or chrome-error:// frame
+      // Check if error indicates a browser-generated error document or error frame (Chrome, Edge, Brave, Firefox)
       if (
         errStr.includes('chrome-error://') ||
         errStr.includes('edge-error://') ||
         errStr.includes('brave-error://') ||
+        errStr.includes('about:neterror') ||
+        errStr.includes('about:certerror') ||
         errStr.includes('error document') ||
         errStr.includes('Cannot access a chrome-error') ||
         errStr.includes('Cannot access contents of url "chrome-error')
@@ -223,17 +238,17 @@ export async function performTabScan(
         const error: ScanError = {
           code: 'PAGE_UNAVAILABLE',
           message: 'Website cannot be reached or failed to load. Check your network connection or the website address.',
-          url: tabUrl,
+          url: safeTabUrl,
         };
         throw error;
       }
 
       // Check if tab was closed or invalid
-      if (errStr.includes('No tab with id') || errStr.includes('tab was closed')) {
+      if (errStr.includes('No tab with id') || errStr.includes('tab was closed') || errStr.includes('Invalid tab ID')) {
         const error: ScanError = {
           code: 'TAB_NOT_FOUND',
           message: 'The tab was closed or could not be found.',
-          url: tabUrl,
+          url: safeTabUrl,
         };
         throw error;
       }
@@ -243,14 +258,17 @@ export async function performTabScan(
         errStr.includes('Cannot access contents of the page') ||
         errStr.includes('ExtensionsSettings policy') ||
         errStr.includes('cannot be scripted') ||
+        errStr.includes('Missing host permission') ||
         errStr.includes('chrome://') ||
         errStr.includes('brave://') ||
-        errStr.includes('edge://')
+        errStr.includes('edge://') ||
+        errStr.includes('moz-extension://') ||
+        errStr.includes('addons.mozilla.org')
       ) {
         const error: ScanError = {
           code: 'RESTRICTED_URL',
           message: 'Browser internal and system pages cannot be analyzed. SiteStack inspects regular websites (HTTP/HTTPS), not browser-internal pages.',
-          url: tabUrl,
+          url: safeTabUrl,
         };
         throw error;
       }
@@ -259,7 +277,7 @@ export async function performTabScan(
       const error: ScanError = {
         code: 'INJECTION_FAILED',
         message: 'Failed to inspect website. Ensure page is fully loaded and retry.',
-        url: tabUrl,
+        url: safeTabUrl,
       };
       throw error;
     }
@@ -269,7 +287,7 @@ export async function performTabScan(
       const error: ScanError = {
         code: 'PAGE_UNAVAILABLE',
         message: `Website cannot be reached (${isolatedPayload.errorCode || 'Connection Error'}). Check your network connection or the website address.`,
-        url: tabUrl,
+        url: safeTabUrl,
       };
       throw error;
     }
@@ -277,7 +295,7 @@ export async function performTabScan(
     // 2. Execute MAIN World Probe (Window Globals Allowlist)
     let globalSignals: Record<string, unknown> = {};
     try {
-      const mainResults = await chrome.scripting.executeScript({
+      const mainResults = await extApi.scripting.executeScript({
         target: { tabId },
         world: 'MAIN',
         func: harvestMainSignals,
@@ -294,7 +312,7 @@ export async function performTabScan(
     // 3. Execute Network Layer Probe (Prioritized Resources, Server-Timing, Protocols, Script/Link Metadata)
     let networkPayload: NetworkProbePayload | null = null;
     try {
-      const networkResults = await chrome.scripting.executeScript({
+      const networkResults = await extApi.scripting.executeScript({
         target: { tabId },
         func: harvestNetworkSignals,
       });
@@ -308,7 +326,7 @@ export async function performTabScan(
 
     // 4. Extract same-origin Server-Timing from Performance entries without fabricating raw HTTP headers
     // Preserves evidence integrity: accurately report 'server-timing' as the header name observed via Performance API
-    const resolvedPageUrl = isolatedPayload.url || tabUrl;
+    const resolvedPageUrl = isolatedPayload.url || safeTabUrl;
     const derivedHeaders: Record<string, string> = {};
     const serverTimings = networkPayload?.serverTimings || isolatedPayload.serverTimings;
     const { headerValue: sameOriginServerTiming, entries: sameOriginTimingEntries } =
@@ -344,19 +362,19 @@ export async function performTabScan(
 
     // 6. Verify tab is still on the scanned URL before saving tab association (D3 Guard)
     try {
-      if (typeof chrome !== 'undefined' && chrome.tabs?.get) {
-        const liveTab = await chrome.tabs.get(tabId);
+      if (extApi.tabs?.get) {
+        const liveTab = await extApi.tabs.get(tabId);
         if (
           liveTab?.url &&
           normalizeScanUrl(liveTab.url) === normalizeScanUrl(tabUrl)
         ) {
-          await setTabScan(tabId, tabUrl, scanResult);
+          await setTabScan(tabId, safeTabUrl, scanResult);
         } else {
           // Tab navigated away during active probe -> do NOT associate with tab!
           await invalidateTabScan(tabId);
         }
       } else {
-        await setTabScan(tabId, tabUrl, scanResult);
+        await setTabScan(tabId, safeTabUrl, scanResult);
       }
     } catch {
       // Tab was closed or lookup failed -> safely invalidate
@@ -375,12 +393,22 @@ export async function performTabScan(
 async function handleScanMessage(
   request: ExtensionRequestMessage
 ): Promise<ExtensionResponseMessage> {
+  const extApi = getExtensionApi();
   let targetTabId = request.tabId;
   let targetUrl = request.url;
 
   // If tab info wasn't provided, query currently active tab
   if (!targetTabId || !targetUrl) {
-    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!extApi?.tabs?.query) {
+      return {
+        type: 'MSG_SCAN_ERROR',
+        error: {
+          code: 'TAB_NOT_FOUND',
+          message: 'Could not detect an active browser tab.',
+        },
+      };
+    }
+    const [activeTab] = await extApi.tabs.query({ active: true, currentWindow: true });
     if (!activeTab || typeof activeTab.id !== 'number') {
       return {
         type: 'MSG_SCAN_ERROR',
@@ -394,6 +422,8 @@ async function handleScanMessage(
     targetUrl = activeTab.url || activeTab.pendingUrl || '';
   }
 
+  const safeTargetUrl = normalizeScanUrl(targetUrl) || targetUrl.split('#')[0].split('?')[0];
+
   // Validate URL scheme & security restrictions
   const urlValidation = validateScannableUrl(targetUrl);
   if (!urlValidation.scannable) {
@@ -402,32 +432,32 @@ async function handleScanMessage(
       error: {
         code: urlValidation.code || 'RESTRICTED_URL',
         message: urlValidation.message || 'Browser internal and system pages cannot be analyzed. SiteStack inspects regular websites (HTTP/HTTPS), not browser-internal pages.',
-        url: targetUrl,
+        url: safeTargetUrl,
       },
     };
   }
 
   // Handle Read-Only Tab Status Query (Does NOT trigger any scanning)
   if (request.type === 'MSG_GET_TAB_STATUS') {
-    const tabScan = await getTabScan(targetTabId, targetUrl);
+    const tabScan = await getTabScan(targetTabId, safeTargetUrl);
     if (tabScan) {
       return {
         type: 'MSG_TAB_STATUS',
         isScanned: true,
         result: tabScan,
-        url: targetUrl,
+        url: safeTargetUrl,
       };
     }
     return {
       type: 'MSG_TAB_STATUS',
       isScanned: false,
-      url: targetUrl,
+      url: safeTargetUrl,
     };
   }
 
   // Handle Cache-only Request
   if (request.type === 'MSG_GET_CACHED_SCAN') {
-    const cached = await getCachedScan(targetUrl);
+    const cached = await getCachedScan(safeTargetUrl);
     if (cached) {
       return {
         type: 'MSG_SCAN_SUCCESS',
@@ -460,15 +490,16 @@ async function handleScanMessage(
           err instanceof Error
             ? err.message
             : 'Failed to inspect website. Ensure page is fully loaded and retry.',
-        url: targetUrl,
+        url: safeTargetUrl,
       },
     };
   }
 }
 
 // Background Message Listener
-if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+const backgroundExtApi = getExtensionApi();
+if (backgroundExtApi?.runtime?.onMessage) {
+  backgroundExtApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (
       message?.type === 'MSG_START_SCAN' ||
       message?.type === 'MSG_GET_CACHED_SCAN' ||
@@ -491,8 +522,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
 }
 
 // Invalidate tab scan when navigation or same-URL reload occurs in a tab (D2 Guard)
-if (typeof chrome !== 'undefined' && chrome.tabs?.onUpdated) {
-  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+if (backgroundExtApi?.tabs?.onUpdated) {
+  backgroundExtApi.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (changeInfo.status === 'loading') {
       // Same-URL reload, Back/Forward, or new navigation start: invalidate immediately
       invalidateTabScan(tabId).catch(() => {});
@@ -503,8 +534,8 @@ if (typeof chrome !== 'undefined' && chrome.tabs?.onUpdated) {
 }
 
 // Invalidate tab scan when a tab is closed
-if (typeof chrome !== 'undefined' && chrome.tabs?.onRemoved) {
-  chrome.tabs.onRemoved.addListener((tabId) => {
+if (backgroundExtApi?.tabs?.onRemoved) {
+  backgroundExtApi.tabs.onRemoved.addListener((tabId) => {
     invalidateTabScan(tabId).catch(() => {});
   });
 }

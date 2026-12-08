@@ -1,4 +1,5 @@
 import { HarvestedMeta, HarvestedDomElement } from '../../engine/types';
+import { getExtensionApi } from '../../shared/browser-api';
 
 export interface IsolatedProbePayload {
   url: string;
@@ -24,11 +25,200 @@ export interface IsolatedProbePayload {
  * so it can be safely serialized and injected via chrome.scripting.executeScript.
  */
 export function harvestIsolatedSignals(): IsolatedProbePayload {
-  const url = typeof window !== 'undefined' ? window.location.href : '';
+  const rawUrl = typeof window !== 'undefined' && window.location ? window.location.href : '';
 
-  // 0. Detect Browser-Generated Network/Connection Error Pages (Chrome, Brave, Edge)
+  // Self-contained URL sanitizer matching shared/url.ts and network-probe.ts
+  const SENSITIVE_PARAM_KEYS = new Set([
+    'token', 'access_token', 'refreshtoken', 'refresh_token', 'id_token',
+    'auth', 'authorization', 'key', 'api_key', 'apikey', 'access_key',
+    'secret_key', 'private_key', 'public_key', 'secret', 'password',
+    'passwd', 'pwd', 'passcode', 'pin', 'otp', 'oauth', 'csrf', 'xsrf',
+    'csrf_token', 'xsrf_token', 'hash', 'hmac', 'magic_link', 'reset_token',
+    'invite_code', 'verification_code', 'session', 'session_id', 'sessionid',
+    'sess', 'jsessionid', 'phpsessid', 'aspsessionid', 'sid', 'cookie',
+    'cookies', 'credential', 'credentials', 'code', 'state', 'nonce', 'sig',
+    'signature', 'jwt', 'bearer', 'private', 'client_secret',
+    'email', 'e-mail', 'e_mail', 'mail', 'user', 'username', 'user_name',
+    'user_id', 'userid', 'uid', 'account', 'account_id', 'accountid',
+    'member', 'member_id', 'customer', 'customer_id', 'client_id', 'login',
+    'profile', 'profile_id', 'subscriber', 'subscriber_id', 'phone',
+    'phone_number', 'mobile', 'tel', 'name', 'full_name', 'fullname',
+    'first_name', 'firstname', 'last_name', 'lastname', 'address', 'street',
+    'zip', 'postal', 'dob', 'ssn',
+    'fbclid', 'gclid', 'gclsrc', 'dclid', 'msclkid', 'twclid', 'yclid',
+    'ttclid', 'sc_lid', 'mc_cid', 'mc_eid', '_ga', '_gl', '_hsenc',
+    '_hsmi', '_openstat', 'igshid', 'si', 'ref', 'ref_src', 'ref_url',
+    'referrer'
+  ]);
+
+  const COMPOUND_SENSITIVE_PATTERN =
+    /(?:^|[_-])(?:auth|token|secret|password|passwd|pwd|session|sess|apikey|api_key|credential|signature|jwt|bearer|email|mail|userid|user_id|uid|account|phone|mobile|ssn|dob|oauth|otp|csrf|xsrf|private|hash)(?:[_-]|$)/i;
+  const PUBLIC_MEASUREMENT_ID_PATTERN = /^(?:G-[A-Z0-9]+|GTM-[A-Z0-9]+|UA-[0-9]+-[0-9]+)$/i;
+  const SAFE_VERSION_PATTERN =
+    /^[0-9]+(?:\.[0-9]+)+(?:-(?:dev\.[0-9]+|beta[0-9]+(?:-[0-9]+)?|rc(?:\.[0-9]+|[0-9]+)|alpha[0-9]+(?:-[0-9]+)?))?$/i;
+  const EMAIL_VALUE_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+  const JWT_VALUE_PATTERN = /^eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/;
+  const BEARER_VALUE_PATTERN = /^bearer\s+\S+/i;
+  const NON_HTTP_INTERNAL_PREFIXES = [
+    'about:', 'chrome:', 'chrome-error:', 'chrome-extension:', 'moz-extension:',
+    'edge:', 'edge-error:', 'brave:', 'brave-error:', 'devtools:', 'resource:',
+    'view-source:', 'file:'
+  ];
+
+  function isSensitiveParam(rawKey: string, rawVal?: string): boolean {
+    if (!rawKey || typeof rawKey !== 'string') return false;
+    let decodedKey = rawKey;
+    try {
+      decodedKey = decodeURIComponent(rawKey);
+    } catch {
+      // Keep rawKey on malformed encoding
+    }
+    const key = decodedKey.toLowerCase().trim();
+    if (!key) return false;
+
+    if (key.startsWith('utm_')) return true;
+    if (SENSITIVE_PARAM_KEYS.has(key)) return true;
+    if (COMPOUND_SENSITIVE_PATTERN.test(key)) return true;
+
+    if (rawVal && typeof rawVal === 'string') {
+      let decodedValCheck = rawVal.trim();
+      try {
+        decodedValCheck = decodeURIComponent(decodedValCheck);
+      } catch {
+        // Keep trimmed value
+      }
+      if (
+        EMAIL_VALUE_PATTERN.test(decodedValCheck) ||
+        JWT_VALUE_PATTERN.test(decodedValCheck) ||
+        BEARER_VALUE_PATTERN.test(decodedValCheck)
+      ) {
+        return true;
+      }
+    }
+
+    if (key === 'id' || key === 'tid') {
+      if (!rawVal || typeof rawVal !== 'string') return true;
+      let decodedVal = rawVal.trim();
+      try {
+        decodedVal = decodeURIComponent(decodedVal);
+      } catch {
+        // Keep trimmed value
+      }
+      if (!PUBLIC_MEASUREMENT_ID_PATTERN.test(decodedVal)) return true;
+    }
+
+    if (key === 'v') return true;
+
+    if (key === 'ver') {
+      if (!rawVal || typeof rawVal !== 'string') return true;
+      let decodedVal = rawVal.trim();
+      try {
+        decodedVal = decodeURIComponent(decodedVal);
+      } catch {
+        // Keep trimmed value
+      }
+      if (!SAFE_VERSION_PATTERN.test(decodedVal)) return true;
+    }
+
+    return false;
+  }
+
+  function sanitizeMalformed(raw: string): string {
+    const noHash = raw.split('#')[0];
+    if (!noHash) return '';
+    const qIndex = noHash.indexOf('?');
+    if (qIndex === -1) return noHash;
+
+    const base = noHash.slice(0, qIndex);
+    const query = noHash.slice(qIndex + 1);
+    const pairs = query.split(/[&;]/);
+    const cleanPairs: string[] = [];
+
+    for (let i = 0; i < pairs.length; i++) {
+      const pair = pairs[i];
+      if (!pair) continue;
+      const eqIndex = pair.indexOf('=');
+      const k = eqIndex === -1 ? pair : pair.slice(0, eqIndex);
+      const v = eqIndex === -1 ? '' : pair.slice(eqIndex + 1);
+      if (!isSensitiveParam(k, v)) {
+        cleanPairs.push(pair);
+      }
+    }
+
+    return cleanPairs.length > 0 ? `${base}?${cleanPairs.join('&')}` : base;
+  }
+
+  function sanitizeUrl(inputUrl: string): string {
+    if (!inputUrl || typeof inputUrl !== 'string') return '';
+    const trimmed = inputUrl.trim();
+    if (!trimmed) return '';
+
+    const lowerTrimmed = trimmed.toLowerCase();
+    if (
+      lowerTrimmed.startsWith('data:') ||
+      lowerTrimmed.startsWith('blob:') ||
+      lowerTrimmed.startsWith('javascript:') ||
+      lowerTrimmed.startsWith('mailto:') ||
+      lowerTrimmed.startsWith('tel:')
+    ) {
+      return '';
+    }
+
+    const noHash = trimmed.split('#')[0];
+    if (!noHash) return '';
+
+    const lowerNoHash = noHash.toLowerCase();
+    for (let i = 0; i < NON_HTTP_INTERNAL_PREFIXES.length; i++) {
+      if (lowerNoHash.startsWith(NON_HTTP_INTERNAL_PREFIXES[i])) {
+        return noHash.split('?')[0];
+      }
+    }
+
+    const isProtocolRelative = noHash.startsWith('//');
+    const isRelative = !isProtocolRelative && !/^https?:\/\//i.test(noHash);
+    const DUMMY_BASE = 'https://sitestack-relative.local';
+
+    try {
+      const urlToParse = isProtocolRelative
+        ? `https:${noHash}`
+        : isRelative
+          ? `${DUMMY_BASE}${noHash.startsWith('/') ? '' : '/'}${noHash}`
+          : noHash;
+
+      const parsed = new URL(urlToParse);
+      parsed.username = '';
+      parsed.password = '';
+
+      const cleanParams = new URLSearchParams();
+      parsed.searchParams.forEach((val, key) => {
+        if (!isSensitiveParam(key, val)) {
+          cleanParams.append(key, val);
+        }
+      });
+
+      const search = cleanParams.toString();
+      const searchSuffix = search ? `?${search}` : '';
+
+      if (isRelative) {
+        const path = noHash.startsWith('/') ? parsed.pathname : parsed.pathname.replace(/^\//, '');
+        return `${path}${searchSuffix}`;
+      }
+
+      if (isProtocolRelative) {
+        return `//${parsed.host}${parsed.pathname}${searchSuffix}`;
+      }
+
+      return `${parsed.protocol}//${parsed.host}${parsed.pathname}${searchSuffix}`;
+    } catch {
+      return sanitizeMalformed(noHash);
+    }
+  }
+
+  const url = sanitizeUrl(rawUrl);
+
+  // 0. Detect Browser-Generated Network/Connection Error Pages (Chrome, Brave, Edge, Firefox)
   try {
-    const docHref = typeof window !== 'undefined' && window.location ? window.location.href : '';
+    const docHref = rawUrl;
     const docUri = typeof document !== 'undefined' ? (document.documentURI || '') : '';
     const docProtocol = typeof window !== 'undefined' && window.location ? window.location.protocol : '';
 
@@ -46,6 +236,17 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
     ) {
       isErrorPage = true;
       errorCode = 'BROWSER_ERROR_PAGE';
+    } else if (
+      docHref.startsWith('about:neterror') ||
+      docUri.startsWith('about:neterror') ||
+      docHref.startsWith('about:certerror') ||
+      docUri.startsWith('about:certerror')
+    ) {
+      isErrorPage = true;
+      errorCode =
+        docHref.startsWith('about:certerror') || docUri.startsWith('about:certerror')
+          ? 'CERTERROR'
+          : 'NETERROR';
     }
 
     if (typeof document !== 'undefined') {
@@ -63,6 +264,13 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
       } else if (document.getElementById('main-frame-error')) {
         isErrorPage = true;
         errorCode = 'ERR_CONNECTION_FAILED';
+      } else if (
+        document.getElementById('errorPageContainer') ||
+        document.body?.classList?.contains('neterror') ||
+        document.body?.classList?.contains('certerror')
+      ) {
+        isErrorPage = true;
+        errorCode = document.body?.classList?.contains('certerror') ? 'CERTERROR' : 'NETERROR';
       }
     }
 
@@ -421,22 +629,23 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
       }
       const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
       for (const entry of entries) {
-        const name = entry.name;
-        if (name && !name.startsWith('data:') && !name.startsWith('blob:') && !seenUrls.has(name)) {
-          seenUrls.add(name);
-          priorityItems.push({ url: name, priority: getPriority(name, entry.initiatorType) });
+        const rawName = entry.name;
+        if (!rawName || rawName.startsWith('data:') || rawName.startsWith('blob:')) continue;
+        const clean = sanitizeUrl(rawName);
+        if (clean && !seenUrls.has(clean)) {
+          seenUrls.add(clean);
+          priorityItems.push({ url: clean, priority: getPriority(clean, entry.initiatorType) });
           if (entry.nextHopProtocol && !protocols.includes(entry.nextHopProtocol)) {
             protocols.push(entry.nextHopProtocol);
           }
           if (Array.isArray(entry.serverTiming)) {
-            const safeResourceSource = name.split('?')[0];
             for (const st of entry.serverTiming) {
               if (st && st.name) {
                 serverTimings.push({
                   name: st.name,
                   description: st.description || undefined,
                   duration: typeof st.duration === 'number' ? st.duration : undefined,
-                  sourceUrl: safeResourceSource,
+                  sourceUrl: clean,
                   entryType: 'resource',
                 });
               }
@@ -453,14 +662,13 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
           protocols.push(nav.nextHopProtocol);
         }
         if (Array.isArray(nav.serverTiming)) {
-          const safeNavSource = url.split('?')[0];
           for (const st of nav.serverTiming) {
             if (st && st.name) {
               serverTimings.push({
                 name: st.name,
                 description: st.description || undefined,
                 duration: typeof st.duration === 'number' ? st.duration : undefined,
-                sourceUrl: safeNavSource,
+                sourceUrl: url,
                 entryType: 'navigation',
               });
             }
@@ -473,20 +681,24 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
     if (typeof document !== 'undefined') {
       const domScripts = document.querySelectorAll('script[src]');
       for (let s = 0; s < Math.min(domScripts.length, 600); s++) {
-        const src = (domScripts[s] as HTMLScriptElement).src;
-        if (src && !src.startsWith('data:') && !src.startsWith('blob:') && !seenUrls.has(src)) {
-          seenUrls.add(src);
-          priorityItems.push({ url: src, priority: 1 });
+        const rawSrc = (domScripts[s] as HTMLScriptElement).src || (domScripts[s] as HTMLScriptElement).getAttribute('src') || '';
+        if (!rawSrc || rawSrc.startsWith('data:') || rawSrc.startsWith('blob:')) continue;
+        const clean = sanitizeUrl(rawSrc);
+        if (clean && !seenUrls.has(clean)) {
+          seenUrls.add(clean);
+          priorityItems.push({ url: clean, priority: 1 });
         }
       }
 
       const domLinks = document.querySelectorAll('link[href]');
       for (let l = 0; l < Math.min(domLinks.length, 300); l++) {
-        const href = (domLinks[l] as HTMLLinkElement).href;
-        if (href && !href.startsWith('data:') && !href.startsWith('blob:') && !seenUrls.has(href)) {
-          seenUrls.add(href);
+        const rawHref = (domLinks[l] as HTMLLinkElement).href || (domLinks[l] as HTMLLinkElement).getAttribute('href') || '';
+        if (!rawHref || rawHref.startsWith('data:') || rawHref.startsWith('blob:')) continue;
+        const clean = sanitizeUrl(rawHref);
+        if (clean && !seenUrls.has(clean)) {
+          seenUrls.add(clean);
           const rel = ((domLinks[l] as HTMLLinkElement).rel || '').toLowerCase();
-          priorityItems.push({ url: href, priority: rel === 'stylesheet' ? 2 : 4 });
+          priorityItems.push({ url: clean, priority: rel === 'stylesheet' ? 2 : 4 });
         }
       }
     }
@@ -511,13 +723,20 @@ export function harvestIsolatedSignals(): IsolatedProbePayload {
   };
 }
 
-// If loaded directly as content script
-if (typeof window !== 'undefined' && typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
-  chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+// If loaded directly as a content script on a web page (never inside background/extension pages)
+const extApi = getExtensionApi();
+if (
+  typeof window !== 'undefined' &&
+  window.location?.protocol !== 'chrome-extension:' &&
+  window.location?.protocol !== 'moz-extension:' &&
+  extApi?.runtime?.onMessage
+) {
+  extApi.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     if (request?.type === 'PROBE_ISOLATED_WORLD') {
       const payload = harvestIsolatedSignals();
       sendResponse(payload);
+      return true;
     }
-    return true;
+    return false;
   });
 }

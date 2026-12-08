@@ -42,32 +42,32 @@ export const DependencyConnector: React.FC<DependencyConnectorProps> = ({
       <div
         className={`px-2 py-0.5 rounded-full text-[9px] font-mono flex items-center gap-1.5 shadow-sm border transition-colors ${
           isDirect
-            ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/30'
             : isInferred
-              ? 'bg-violet-950/40 text-violet-300 border-violet-500/30'
-              : 'bg-zinc-900/60 text-zinc-400 border-white/[0.08]'
+              ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-500/30'
+              : 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-900/60 dark:text-zinc-400 dark:border-white/[0.08]'
         }`}
         title={edge.evidenceDescription}
       >
         {isDirect ? (
           <>
-            <ShieldCheck className="w-2.5 h-2.5 text-emerald-400 shrink-0" aria-hidden="true" />
+            <ShieldCheck className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             <span className="font-semibold uppercase tracking-wider text-[8px]">
               VERIFIED
             </span>
           </>
         ) : (
           <>
-            <GitFork className="w-2.5 h-2.5 text-violet-400 shrink-0" aria-hidden="true" />
+            <GitFork className="w-2.5 h-2.5 text-violet-600 dark:text-violet-400 shrink-0" aria-hidden="true" />
             <span className="font-semibold uppercase tracking-wider text-[8px]">
               INFERRED
             </span>
           </>
         )}
 
-        <span className="text-zinc-500">·</span>
-        <span className="text-[9px] text-zinc-300">{relationshipVerb}</span>
-        <ArrowDown className="w-2.5 h-2.5 text-zinc-400 shrink-0" aria-hidden="true" />
+        <span className="text-zinc-400 dark:text-zinc-500">·</span>
+        <span className="text-[9px] text-zinc-700 dark:text-zinc-300">{relationshipVerb}</span>
+        <ArrowDown className="w-2.5 h-2.5 text-zinc-500 dark:text-zinc-400 shrink-0" aria-hidden="true" />
       </div>
 
       {/* Bottom vertical guide segment */}

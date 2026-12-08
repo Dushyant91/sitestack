@@ -99,17 +99,25 @@ export function renderLayout(options: LayoutOptions): string {
   <meta name="twitter:title" content="${escapeHtml(fullTitle)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
 
-  <!-- Theme Hydration: Zero-Flash Night Mode Script -->
+  <!-- Theme Hydration: Zero-Flash Light/Dark Mode Script (Website localStorage only) -->
   <script>
     (function() {
       try {
         var savedTheme = localStorage.getItem('sitestack_theme');
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-          document.documentElement.classList.add('dark');
+        var resolvedTheme = (savedTheme === 'dark' || savedTheme === 'light')
+          ? savedTheme
+          : (prefersDark ? 'dark' : 'light');
+        var root = document.documentElement;
+        if (resolvedTheme === 'dark') {
+          root.classList.add('dark');
+          root.classList.remove('light');
         } else {
-          document.documentElement.classList.remove('dark');
+          root.classList.remove('dark');
+          root.classList.add('light');
         }
+        root.dataset.theme = resolvedTheme;
+        root.style.colorScheme = resolvedTheme;
       } catch (e) {}
     })();
   </script>
@@ -124,7 +132,7 @@ export function renderLayout(options: LayoutOptions): string {
   ${jsonLdScript}
   ${extraHead}
 </head>
-<body class="min-h-full flex flex-col justify-between bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-indigo-500 selection:text-white transition-colors duration-200">
+<body class="min-h-full flex flex-col justify-between bg-[var(--ss-bg-secondary)] dark:bg-[var(--ss-bg-primary)] text-[var(--ss-text-primary)] font-sans selection:bg-indigo-500 selection:text-white transition-colors duration-200">
   <!-- Skip to main content for accessibility -->
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-50 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg shadow-lg">
     Skip to main content
@@ -160,17 +168,25 @@ export function renderLayout(options: LayoutOptions): string {
         <button
           type="button"
           id="theme-toggle"
-          class="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors cursor-pointer"
-          aria-label="Toggle dark mode"
-          title="Toggle color theme"
+          class="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-800/80 text-slate-700 hover:text-slate-900 hover:bg-slate-200/80 dark:text-amber-300 dark:hover:text-white dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors duration-200 cursor-pointer shrink-0"
+          aria-label="Switch to Dark Mode"
+          title="Switch to Dark Mode"
         >
-          <!-- Moon icon (displayed in light mode) -->
-          <svg id="theme-toggle-dark-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          <!-- Lucide Moon icon (displayed in light mode) -->
+          <svg id="theme-toggle-dark-icon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
           </svg>
-          <!-- Sun icon (displayed in dark mode) -->
-          <svg id="theme-toggle-light-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          <!-- Lucide Sun icon (displayed in dark mode) -->
+          <svg id="theme-toggle-light-icon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2"/>
+            <path d="M12 20v2"/>
+            <path d="m4.93 4.93 1.41 1.41"/>
+            <path d="m17.66 17.66 1.41 1.41"/>
+            <path d="M2 12h2"/>
+            <path d="M20 12h2"/>
+            <path d="m6.34 17.66-1.41 1.41"/>
+            <path d="m19.07 4.93-1.41 1.41"/>
           </svg>
         </button>
 
@@ -191,15 +207,23 @@ export function renderLayout(options: LayoutOptions): string {
         <button
           type="button"
           id="mobile-theme-toggle"
-          class="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
-          aria-label="Toggle dark mode"
-          title="Toggle color theme"
+          class="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-800/80 text-slate-700 hover:text-slate-900 hover:bg-slate-200/80 dark:text-amber-300 dark:hover:text-white dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors duration-200 cursor-pointer shrink-0"
+          aria-label="Switch to Dark Mode"
+          title="Switch to Dark Mode"
         >
-          <svg id="mobile-theme-toggle-dark-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          <svg id="mobile-theme-toggle-dark-icon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
           </svg>
-          <svg id="mobile-theme-toggle-light-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          <svg id="mobile-theme-toggle-light-icon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2"/>
+            <path d="M12 20v2"/>
+            <path d="m4.93 4.93 1.41 1.41"/>
+            <path d="m17.66 17.66 1.41 1.41"/>
+            <path d="M2 12h2"/>
+            <path d="M20 12h2"/>
+            <path d="m6.34 17.66-1.41 1.41"/>
+            <path d="m19.07 4.93-1.41 1.41"/>
           </svg>
         </button>
 
@@ -329,6 +353,19 @@ export function renderLayout(options: LayoutOptions): string {
         document.getElementById('mobile-theme-toggle-light-icon')
       ];
 
+      function applyWebTheme(theme) {
+        var root = document.documentElement;
+        if (theme === 'dark') {
+          root.classList.add('dark');
+          root.classList.remove('light');
+        } else {
+          root.classList.remove('dark');
+          root.classList.add('light');
+        }
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+      }
+
       function updateThemeIcons() {
         const isDark = document.documentElement.classList.contains('dark');
         darkIcons.forEach(icon => {
@@ -343,20 +380,26 @@ export function renderLayout(options: LayoutOptions): string {
             else icon.classList.add('hidden');
           }
         });
-        const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-        if (themeToggle) themeToggle.setAttribute('aria-label', label);
-        if (mobileThemeToggle) mobileThemeToggle.setAttribute('aria-label', label);
+        const label = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+        if (themeToggle) {
+          themeToggle.setAttribute('aria-label', label);
+          themeToggle.setAttribute('title', label);
+          themeToggle.setAttribute('aria-pressed', String(isDark));
+        }
+        if (mobileThemeToggle) {
+          mobileThemeToggle.setAttribute('aria-label', label);
+          mobileThemeToggle.setAttribute('title', label);
+          mobileThemeToggle.setAttribute('aria-pressed', String(isDark));
+        }
       }
 
       function toggleTheme() {
         const isDark = document.documentElement.classList.contains('dark');
-        if (isDark) {
-          document.documentElement.classList.remove('dark');
-          localStorage.setItem('sitestack_theme', 'light');
-        } else {
-          document.documentElement.classList.add('dark');
-          localStorage.setItem('sitestack_theme', 'dark');
-        }
+        const nextTheme = isDark ? 'light' : 'dark';
+        applyWebTheme(nextTheme);
+        try {
+          localStorage.setItem('sitestack_theme', nextTheme);
+        } catch (e) {}
         updateThemeIcons();
       }
 
@@ -366,14 +409,12 @@ export function renderLayout(options: LayoutOptions): string {
       // Listen for system color scheme changes if user hasn't explicitly set a preference
       if (window.matchMedia) {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
-          if (!localStorage.getItem('sitestack_theme')) {
-            if (e.matches) {
-              document.documentElement.classList.add('dark');
-            } else {
-              document.documentElement.classList.remove('dark');
+          try {
+            if (!localStorage.getItem('sitestack_theme')) {
+              applyWebTheme(e.matches ? 'dark' : 'light');
+              updateThemeIcons();
             }
-            updateThemeIcons();
-          }
+          } catch (err) {}
         });
       }
 

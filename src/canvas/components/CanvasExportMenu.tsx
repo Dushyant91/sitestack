@@ -221,13 +221,23 @@ export const CanvasExportMenu: React.FC<CanvasExportMenuProps> = ({
         <div
           role="menu"
           aria-orientation="vertical"
-          className="absolute right-0 mt-2 w-72 rounded-xl bg-[#0d0f17] border border-white/[0.1] shadow-2xl p-1.5 z-50 text-xs select-none backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+          className={`absolute right-0 mt-2 w-72 rounded-xl border shadow-2xl p-1.5 z-50 text-xs select-none backdrop-blur-md animate-in fade-in zoom-in-95 duration-100 ${
+            isLight
+              ? 'bg-white border-slate-200 text-slate-900'
+              : 'bg-[#0d0f17] border-white/[0.1] text-zinc-100'
+          }`}
         >
-          <div className="px-3 py-2 border-b border-white/[0.06] mb-1">
-            <span className="text-[10px] uppercase font-mono font-bold tracking-wider text-zinc-400">
+          <div className={`px-3 py-2 border-b mb-1 ${
+            isLight ? 'border-slate-100' : 'border-white/[0.06]'
+          }`}>
+            <span className={`text-[10px] uppercase font-mono font-bold tracking-wider ${
+              isLight ? 'text-slate-500' : 'text-zinc-400'
+            }`}>
               Export Architecture
             </span>
-            <p className="text-[11px] text-zinc-400 mt-0.5 leading-tight">
+            <p className={`text-[11px] mt-0.5 leading-tight ${
+              isLight ? 'text-slate-500' : 'text-zinc-400'
+            }`}>
               Export the complete graph layout with grounded evidence semantics.
             </p>
           </div>
@@ -240,21 +250,37 @@ export const CanvasExportMenu: React.FC<CanvasExportMenuProps> = ({
               data-format="svg"
               disabled={isExporting}
               onClick={handleExportSvg}
-              className="w-full flex items-start gap-2.5 p-2 rounded-lg hover:bg-white/[0.05] text-left transition-colors group cursor-pointer"
+              className={`w-full flex items-start gap-2.5 p-2 rounded-lg text-left transition-colors group cursor-pointer ${
+                isLight ? 'hover:bg-slate-50' : 'hover:bg-white/[0.05]'
+              }`}
             >
-              <div className="p-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 group-hover:scale-105 transition-transform mt-0.5">
+              <div className={`p-1.5 rounded-md border group-hover:scale-105 transition-transform mt-0.5 ${
+                isLight
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                  : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+              }`}>
                 <FileCode className="w-4 h-4" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-white group-hover:text-emerald-300 transition-colors">
+                  <span className={`font-semibold transition-colors ${
+                    isLight
+                      ? 'text-slate-900 group-hover:text-emerald-700'
+                      : 'text-white group-hover:text-emerald-300'
+                  }`}>
                     Vector Graphic
                   </span>
-                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                  <span className={`text-[9px] font-mono px-1 py-0.2 rounded font-bold border ${
+                    isLight
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                  }`}>
                     SVG
                   </span>
                 </div>
-                <p className="text-[10px] text-zinc-400 mt-0.5 leading-snug">
+                <p className={`text-[10px] mt-0.5 leading-snug ${
+                  isLight ? 'text-slate-500' : 'text-zinc-400'
+                }`}>
                   Standalone vector document for Figma, Illustrator, or presentations.
                 </p>
               </div>
@@ -267,9 +293,15 @@ export const CanvasExportMenu: React.FC<CanvasExportMenuProps> = ({
               data-format="png"
               disabled={isExporting}
               onClick={handleExportPng}
-              className="w-full flex items-start gap-2.5 p-2 rounded-lg hover:bg-white/[0.05] text-left transition-colors group cursor-pointer"
+              className={`w-full flex items-start gap-2.5 p-2 rounded-lg text-left transition-colors group cursor-pointer ${
+                isLight ? 'hover:bg-slate-50' : 'hover:bg-white/[0.05]'
+              }`}
             >
-              <div className="p-1.5 rounded-md bg-violet-500/10 border border-violet-500/20 text-violet-400 group-hover:scale-105 transition-transform mt-0.5">
+              <div className={`p-1.5 rounded-md border group-hover:scale-105 transition-transform mt-0.5 ${
+                isLight
+                  ? 'bg-violet-50 border-violet-200 text-violet-600'
+                  : 'bg-violet-500/10 border-violet-500/20 text-violet-400'
+              }`}>
                 {isExporting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
@@ -278,14 +310,24 @@ export const CanvasExportMenu: React.FC<CanvasExportMenuProps> = ({
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-white group-hover:text-violet-300 transition-colors">
+                  <span className={`font-semibold transition-colors ${
+                    isLight
+                      ? 'text-slate-900 group-hover:text-violet-700'
+                      : 'text-white group-hover:text-violet-300'
+                  }`}>
                     High-Res Image
                   </span>
-                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-violet-500/20 text-violet-300 font-bold border border-violet-500/30">
+                  <span className={`text-[9px] font-mono px-1 py-0.2 rounded font-bold border ${
+                    isLight
+                      ? 'bg-violet-50 text-violet-700 border-violet-200'
+                      : 'bg-violet-500/20 text-violet-300 border-violet-500/30'
+                  }`}>
                     PNG (2x)
                   </span>
                 </div>
-                <p className="text-[10px] text-zinc-400 mt-0.5 leading-snug">
+                <p className={`text-[10px] mt-0.5 leading-snug ${
+                  isLight ? 'text-slate-500' : 'text-zinc-400'
+                }`}>
                   Retina 2x raster image ready for documentation, Slack, or sharing.
                 </p>
               </div>
@@ -298,21 +340,37 @@ export const CanvasExportMenu: React.FC<CanvasExportMenuProps> = ({
               data-format="json"
               disabled={isExporting}
               onClick={handleExportJson}
-              className="w-full flex items-start gap-2.5 p-2 rounded-lg hover:bg-white/[0.05] text-left transition-colors group cursor-pointer"
+              className={`w-full flex items-start gap-2.5 p-2 rounded-lg text-left transition-colors group cursor-pointer ${
+                isLight ? 'hover:bg-slate-50' : 'hover:bg-white/[0.05]'
+              }`}
             >
-              <div className="p-1.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 group-hover:scale-105 transition-transform mt-0.5">
+              <div className={`p-1.5 rounded-md border group-hover:scale-105 transition-transform mt-0.5 ${
+                isLight
+                  ? 'bg-indigo-50 border-indigo-200 text-indigo-600'
+                  : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'
+              }`}>
                 <Braces className="w-4 h-4" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-white group-hover:text-indigo-300 transition-colors">
+                  <span className={`font-semibold transition-colors ${
+                    isLight
+                      ? 'text-slate-900 group-hover:text-indigo-700'
+                      : 'text-white group-hover:text-indigo-300'
+                  }`}>
                     Architecture Schema
                   </span>
-                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/30">
+                  <span className={`text-[9px] font-mono px-1 py-0.2 rounded font-bold border ${
+                    isLight
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+                  }`}>
                     JSON
                   </span>
                 </div>
-                <p className="text-[10px] text-zinc-400 mt-0.5 leading-snug">
+                <p className={`text-[10px] mt-0.5 leading-snug ${
+                  isLight ? 'text-slate-500' : 'text-zinc-400'
+                }`}>
                   Versioned schema with dependencies, ranks, and evidence provenance.
                 </p>
               </div>
@@ -328,14 +386,18 @@ export const CanvasExportMenu: React.FC<CanvasExportMenuProps> = ({
           aria-live="polite"
           className={`absolute right-0 top-full mt-2 w-64 p-2.5 rounded-lg border text-xs shadow-2xl flex items-center gap-2 z-50 animate-in fade-in duration-150 ${
             exportFeedback.type === 'success'
-              ? 'bg-[#0f1712] border-emerald-500/40 text-emerald-200'
-              : 'bg-[#180f12] border-rose-500/40 text-rose-200'
+              ? isLight
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                : 'bg-[#0f1712] border-emerald-500/40 text-emerald-200'
+              : isLight
+                ? 'bg-rose-50 border-rose-300 text-rose-900'
+                : 'bg-[#180f12] border-rose-500/40 text-rose-200'
           }`}
         >
           {exportFeedback.type === 'success' ? (
-            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+            <Check className={`w-4 h-4 shrink-0 ${isLight ? 'text-emerald-600' : 'text-emerald-400'}`} />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className={`w-4 h-4 shrink-0 ${isLight ? 'text-rose-600' : 'text-rose-400'}`} />
           )}
           <span className="truncate">{exportFeedback.message}</span>
         </div>

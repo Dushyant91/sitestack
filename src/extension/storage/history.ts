@@ -4,6 +4,7 @@ import {
   sanitizeResourceUrl,
   sanitizeResourceEvidenceString,
 } from '../../shared/url';
+import { getExtensionApi } from '../../shared/browser-api';
 import { ScanSnapshot } from '../../../packages/contracts/src/types';
 
 export { normalizeScanUrl, sanitizeResourceUrl, sanitizeResourceEvidenceString };
@@ -197,17 +198,18 @@ export function normalizeStoredHistory(raw: unknown): ScanResult[] {
  * Retrieves the full list of historical scans sorted by timestamp descending
  */
 export async function getScanHistory(): Promise<ScanResult[]> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.local) return [];
+  const api = getExtensionApi();
+  if (!api?.storage?.local) return [];
 
   try {
-    const data = await chrome.storage.local.get(STORAGE_KEY_HISTORY);
+    const data = await api.storage.local.get(STORAGE_KEY_HISTORY);
     const rawStored = data[STORAGE_KEY_HISTORY];
     const normalized = normalizeStoredHistory(rawStored);
 
     // Persist sanitized records back to storage if migration/sanitization cleaned up legacy records
     if (rawStored && JSON.stringify(rawStored) !== JSON.stringify(normalized)) {
       try {
-        await chrome.storage.local.set({ [STORAGE_KEY_HISTORY]: normalized });
+        await api.storage.local.set({ [STORAGE_KEY_HISTORY]: normalized });
       } catch (migrateErr) {
         console.warn('[SiteStack Storage] Legacy migration writeback notice:', migrateErr);
       }
@@ -221,14 +223,15 @@ export async function getScanHistory(): Promise<ScanResult[]> {
 }
 
 /**
- * Saves a completed scan result to local Chrome storage.
+ * Saves a completed scan result to local extension storage.
  * - Prevents duplicate history entries caused by repeated clicks or accidental rescans within 60s
  * - Places latest scans first
  * - Enforces LRU storage limit (MAX_HISTORY_ITEMS)
  * - Recovers gracefully from storage quota exceptions by pruning older entries
  */
 export async function saveScanToStorage(scanResult: ScanResult): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+  const api = getExtensionApi();
+  if (!api?.storage?.local) return;
 
   const sanitized = sanitizeScanResult(scanResult);
   if (!sanitized) return;
@@ -285,12 +288,12 @@ export async function saveScanToStorage(scanResult: ScanResult): Promise<void> {
     }
 
     try {
-      await chrome.storage.local.set({ [STORAGE_KEY_HISTORY]: updatedList });
+      await api.storage.local.set({ [STORAGE_KEY_HISTORY]: updatedList });
     } catch (setErr) {
       // Storage quota limit fallback: prune 50% oldest entries and retry
       console.warn('[SiteStack Storage] Storage set failed, attempting recovery prune:', setErr);
       const pruned = updatedList.slice(0, Math.floor(MAX_HISTORY_ITEMS / 2));
-      await chrome.storage.local.set({ [STORAGE_KEY_HISTORY]: pruned });
+      await api.storage.local.set({ [STORAGE_KEY_HISTORY]: pruned });
     }
   } catch (err) {
     console.warn('[SiteStack Storage] Failed to save scan result:', err);
@@ -301,7 +304,8 @@ export async function saveScanToStorage(scanResult: ScanResult): Promise<void> {
  * Deletes a single scan from history by ID or timestamp
  */
 export async function deleteScanFromHistory(idOrTimestamp: string | number): Promise<boolean> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.local) return false;
+  const api = getExtensionApi();
+  if (!api?.storage?.local) return false;
 
   try {
     const existing = await getScanHistory();
@@ -315,7 +319,7 @@ export async function deleteScanFromHistory(idOrTimestamp: string | number): Pro
     });
 
     if (filtered.length !== initialLen) {
-      await chrome.storage.local.set({ [STORAGE_KEY_HISTORY]: filtered });
+      await api.storage.local.set({ [STORAGE_KEY_HISTORY]: filtered });
 
       // Invalidate any active session tab scan referencing this deleted item
       try {
@@ -354,9 +358,10 @@ export async function deleteScanFromHistory(idOrTimestamp: string | number): Pro
  * Removes obsolete local-storage tab association keys from earlier versions.
  */
 export async function cleanupLegacyLocalTabScans(): Promise<void> {
-  if (typeof chrome !== 'undefined' && typeof chrome.storage?.local?.remove === 'function') {
+  const api = getExtensionApi();
+  if (typeof api?.storage?.local?.remove === 'function') {
     try {
-      await chrome.storage.local.remove(STORAGE_KEY_TAB_SCANS);
+      await api.storage.local.remove(STORAGE_KEY_TAB_SCANS);
     } catch {
       // Ignore cleanup error
     }
@@ -367,9 +372,10 @@ export async function cleanupLegacyLocalTabScans(): Promise<void> {
  * Clears all scan history and active session tab scan associations
  */
 export async function clearScanHistory(): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+  const api = getExtensionApi();
+  if (!api?.storage?.local) return;
   try {
-    await chrome.storage.local.remove(STORAGE_KEY_HISTORY);
+    await api.storage.local.remove(STORAGE_KEY_HISTORY);
     try {
       const sessionStore = getSessionStorageArea();
       await sessionStore.remove(STORAGE_KEY_TAB_SCANS);
@@ -404,14 +410,14 @@ export function getSessionStorageArea(): {
   set: (items: Record<string, unknown>) => Promise<void>;
   remove: (keys: string | string[]) => Promise<void>;
 } {
+  const api = getExtensionApi();
   if (
-    typeof chrome !== 'undefined' &&
-    chrome.storage?.session &&
-    typeof chrome.storage.session.get === 'function' &&
-    typeof chrome.storage.session.set === 'function' &&
-    typeof chrome.storage.session.remove === 'function'
+    api?.storage?.session &&
+    typeof api.storage.session.get === 'function' &&
+    typeof api.storage.session.set === 'function' &&
+    typeof api.storage.session.remove === 'function'
   ) {
-    return chrome.storage.session;
+    return api.storage.session;
   }
 
   return {
@@ -575,7 +581,8 @@ export async function getCachedScan(
   urlOrDomain: string,
   maxAgeMs = 3600000
 ): Promise<ScanResult | null> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.local) return null;
+  const api = getExtensionApi();
+  if (!api?.storage?.local) return null;
 
   const targetDomainKey = getDomainKey(urlOrDomain);
 

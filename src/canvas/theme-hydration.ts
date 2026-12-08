@@ -7,21 +7,21 @@
  * Strictly adheres to Manifest V3 CSP (no inline scripts).
  */
 
+import {
+  EXTENSION_THEME_CACHE_KEY,
+  LEGACY_CANVAS_THEME_STORAGE_KEY,
+  applyThemeToDocument,
+  getExtensionDefaultTheme,
+  readExtensionThemeCache,
+} from '../shared/theme';
+
 export function hydrateCanvasTheme(): void {
   try {
-    const savedTheme = localStorage.getItem('sitestack_canvas_theme');
-    const prefersLight =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-color-scheme: light)').matches;
-
-    if (savedTheme === 'light' || (!savedTheme && prefersLight)) {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-    } else {
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('light');
-    }
+    const savedTheme =
+      readExtensionThemeCache(LEGACY_CANVAS_THEME_STORAGE_KEY) ??
+      readExtensionThemeCache(EXTENSION_THEME_CACHE_KEY);
+    const initialTheme = savedTheme ?? getExtensionDefaultTheme();
+    applyThemeToDocument(initialTheme);
   } catch {
     // Graceful fallback for restricted storage environments
   }

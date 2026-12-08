@@ -27,6 +27,7 @@ import { createCanvasDiffLaunchRecord } from '../../../canvas/transfer';
 import { formatRelativeTime } from '../../utils/formatters';
 import { TechIcon } from '../TechIcon';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { getExtensionApi } from '../../../shared/browser-api';
 
 export interface StackComparisonModalProps {
   scanA: ScanResult;
@@ -109,14 +110,14 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
   // Launch Visual Stack Diff in full-screen Architecture Canvas
   const handleOpenVisualDiff = async () => {
     try {
+      const extApi = getExtensionApi();
       const diffLaunchId = await createCanvasDiffLaunchRecord(scanA, scanB);
-      const canvasUrl =
-        typeof chrome !== 'undefined' && chrome?.runtime?.getURL
-          ? chrome.runtime.getURL(`canvas.html?diffId=${encodeURIComponent(diffLaunchId)}`)
-          : `canvas.html?diffId=${encodeURIComponent(diffLaunchId)}`;
+      const canvasUrl = extApi?.runtime?.getURL
+        ? extApi.runtime.getURL(`canvas.html?diffId=${encodeURIComponent(diffLaunchId)}`)
+        : `canvas.html?diffId=${encodeURIComponent(diffLaunchId)}`;
 
-      if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
-        await chrome.tabs.create({ url: canvasUrl });
+      if (extApi?.tabs?.create) {
+        await extApi.tabs.create({ url: canvasUrl });
       } else if (typeof window !== 'undefined') {
         window.open(canvasUrl, '_blank');
       }
@@ -128,37 +129,37 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
   // Confidence Tier styling helper
   const getTierBadge = (_score: number, tier: string) => {
     if (tier === 'high') {
-      return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30';
     }
     if (tier === 'medium') {
-      return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+      return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-400 dark:border-amber-500/30';
     }
-    return 'bg-zinc-700/20 text-zinc-400 border-zinc-700/40';
+    return 'bg-zinc-100 text-zinc-600 border-zinc-300 dark:bg-zinc-700/20 dark:text-zinc-400 dark:border-zinc-700/40';
   };
 
   return (
-    <div className="absolute inset-0 z-50 bg-[#090a0f] flex flex-col animate-in fade-in duration-150 text-zinc-100 font-sans select-none">
+    <div className="absolute inset-0 z-50 bg-[var(--ss-bg-primary)] text-[var(--ss-text-primary)] flex flex-col animate-in fade-in duration-150 font-sans select-none transition-colors duration-200">
       {/* 1. Header Row */}
-      <div className="px-3 py-2 bg-white/[0.02] border-b border-white/[0.08] flex items-center justify-between shrink-0">
+      <div className="px-3 py-2 bg-[var(--ss-bg-secondary)] border-b border-[var(--ss-border)] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-1.5 min-w-0 pr-2">
-          <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-          <h2 className="text-xs font-bold text-white truncate">Stack Comparison</h2>
+          <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+          <h2 className="text-xs font-bold text-zinc-900 dark:text-white truncate">Stack Comparison</h2>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={handleCopy}
             title="Copy comparison summary as Markdown"
-            className="px-2 py-1 rounded bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white border border-white/[0.08] text-[10px] font-mono flex items-center gap-1 transition-all active:scale-95"
+            className="px-2 py-1 rounded bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-900 border-zinc-200 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] dark:text-zinc-300 dark:hover:text-white border dark:border-white/[0.08] text-[10px] font-mono flex items-center gap-1 transition-all active:scale-95"
           >
             {copyFeedback ? (
               <>
-                <Check className="w-3 h-3 text-emerald-400" />
-                <span className="text-emerald-400">Copied</span>
+                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3 h-3 text-indigo-400" />
+                <Copy className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                 <span>Copy MD</span>
               </>
             )}
@@ -167,9 +168,9 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
           <button
             onClick={handleDownload}
             title="Download comparison report as Markdown file"
-            className="px-2 py-1 rounded bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white border border-white/[0.08] text-[10px] font-mono flex items-center gap-1 transition-all active:scale-95"
+            className="px-2 py-1 rounded bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-900 border-zinc-200 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] dark:text-zinc-300 dark:hover:text-white border dark:border-white/[0.08] text-[10px] font-mono flex items-center gap-1 transition-all active:scale-95"
           >
-            <Download className="w-3 h-3 text-emerald-400" />
+            <Download className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
             <span>MD</span>
           </button>
 
@@ -177,16 +178,16 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
             onClick={handleOpenVisualDiff}
             title="Open Visual Stack Diff in full-screen Architecture Canvas"
             aria-label="Open Visual Diff in Architecture Canvas"
-            className="px-2 py-1 rounded bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 hover:text-indigo-200 border border-indigo-500/30 text-[10px] font-mono flex items-center gap-1 transition-all active:scale-95"
+            className="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-900 border-indigo-200 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 dark:hover:text-indigo-200 border dark:border-indigo-500/30 text-[10px] font-mono flex items-center gap-1 transition-all active:scale-95"
           >
-            <Maximize2 className="w-3 h-3 text-indigo-400" />
+            <Maximize2 className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
             <span>Visual Diff</span>
           </button>
 
           <button
             onClick={onClose}
             title="Close comparison"
-            className="p-1 rounded text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors ml-1"
+            className="p-1 rounded text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800 transition-colors ml-1"
           >
             <X className="w-4 h-4" />
           </button>
@@ -194,54 +195,54 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
       </div>
 
       {/* 2. Compared Sites Banner */}
-      <div className="px-3 py-2 bg-zinc-950/80 border-b border-white/[0.06] shrink-0 space-y-1">
+      <div className="px-3 py-2 bg-[var(--ss-bg-surface)] border-b border-[var(--ss-border)] shrink-0 space-y-1">
         <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
           {/* Left Domain */}
-          <div className="p-1.5 rounded-lg bg-indigo-950/20 border border-indigo-500/25 min-w-0">
+          <div className="p-1.5 rounded-lg bg-indigo-50 border border-indigo-200 dark:bg-indigo-950/20 dark:border-indigo-500/25 min-w-0">
             <div className="flex items-center justify-between gap-1 mb-0.5">
-              <span className="text-[9px] uppercase tracking-wider text-indigo-400 font-bold">
+              <span className="text-[9px] uppercase tracking-wider text-indigo-700 dark:text-indigo-400 font-bold">
                 Scan A
               </span>
               <span className="text-[8px] text-zinc-500 truncate">
                 {formatRelativeTime(diffResult.leftTimestamp)}
               </span>
             </div>
-            <div className="font-bold text-white truncate" title={diffResult.leftDomain}>
+            <div className="font-bold text-zinc-900 dark:text-white truncate" title={diffResult.leftDomain}>
               {diffResult.leftDomain}
             </div>
-            <div className="text-[9px] text-zinc-400 mt-0.5">
+            <div className="text-[9px] text-zinc-600 dark:text-zinc-400 mt-0.5">
               {diffResult.leftScan.technologies.length} tech{diffResult.leftScan.technologies.length === 1 ? '' : 's'}
             </div>
           </div>
 
           {/* Right Domain */}
-          <div className="p-1.5 rounded-lg bg-violet-950/20 border border-violet-500/25 min-w-0">
+          <div className="p-1.5 rounded-lg bg-violet-50 border border-violet-200 dark:bg-violet-950/20 dark:border-violet-500/25 min-w-0">
             <div className="flex items-center justify-between gap-1 mb-0.5">
-              <span className="text-[9px] uppercase tracking-wider text-violet-400 font-bold">
+              <span className="text-[9px] uppercase tracking-wider text-violet-700 dark:text-violet-400 font-bold">
                 Scan B
               </span>
               <span className="text-[8px] text-zinc-500 truncate">
                 {formatRelativeTime(diffResult.rightTimestamp)}
               </span>
             </div>
-            <div className="font-bold text-white truncate" title={diffResult.rightDomain}>
+            <div className="font-bold text-zinc-900 dark:text-white truncate" title={diffResult.rightDomain}>
               {diffResult.rightDomain}
             </div>
-            <div className="text-[9px] text-zinc-400 mt-0.5">
+            <div className="text-[9px] text-zinc-600 dark:text-zinc-400 mt-0.5">
               {diffResult.rightScan.technologies.length} tech{diffResult.rightScan.technologies.length === 1 ? '' : 's'}
             </div>
           </div>
         </div>
 
         {downloadFeedback && (
-          <div className="text-[9px] text-emerald-400 font-mono text-center pt-0.5 animate-in fade-in">
+          <div className="text-[9px] text-emerald-700 dark:text-emerald-400 font-mono text-center pt-0.5 animate-in fade-in">
             ✓ {downloadFeedback}
           </div>
         )}
       </div>
 
       {/* 3. Search Bar */}
-      <div className="px-3 py-1.5 bg-zinc-950/40 border-b border-white/[0.04] shrink-0">
+      <div className="px-3 py-1.5 bg-[var(--ss-bg-primary)] border-b border-[var(--ss-border)] shrink-0">
         <div className="relative">
           <Search className="w-3 h-3 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
@@ -249,12 +250,12 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search compared technologies..."
-            className="w-full pl-7 pr-6 py-1 bg-white/[0.03] border border-white/[0.07] rounded-md text-[10px] text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-indigo-500/70 font-mono"
+            className="w-full pl-7 pr-6 py-1 bg-[var(--ss-bg-input)] border border-[var(--ss-border)] rounded-md text-[10px] text-zinc-900 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500 dark:focus:border-indigo-500/70 font-mono"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 text-[10px]"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 text-[10px]"
             >
               ✕
             </button>
@@ -263,13 +264,13 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
       </div>
 
       {/* 4. Filter Pills Bar */}
-      <div className="px-2.5 py-1.5 bg-white/[0.015] border-b border-white/[0.06] flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 text-[10px] font-mono">
+      <div className="px-2.5 py-1.5 bg-[var(--ss-bg-secondary)] border-b border-[var(--ss-border)] flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 text-[10px] font-mono">
         <button
           onClick={() => setActiveTab('all')}
           className={`px-2 py-0.5 rounded-full whitespace-nowrap transition-all ${
             activeTab === 'all'
               ? 'bg-indigo-600 text-white font-bold'
-              : 'bg-white/[0.04] text-zinc-400 hover:text-zinc-200'
+              : 'bg-zinc-200/70 text-zinc-700 hover:text-zinc-950 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-zinc-200'
           }`}
         >
           All
@@ -280,8 +281,8 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
             onClick={() => setActiveTab('drift')}
             className={`px-2 py-0.5 rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
               activeTab === 'drift'
-                ? 'bg-amber-500/25 text-amber-300 border border-amber-500/50 font-bold'
-                : 'bg-amber-500/10 text-amber-400/80 border border-amber-500/20 hover:text-amber-300'
+                ? 'bg-amber-100 text-amber-800 border-amber-400 dark:bg-amber-500/25 dark:text-amber-300 border dark:border-amber-500/50 font-bold'
+                : 'bg-amber-50 text-amber-700 border-amber-200 hover:text-amber-900 dark:bg-amber-500/10 dark:text-amber-400/80 border dark:border-amber-500/20 dark:hover:text-amber-300'
             }`}
           >
             <span>Drift</span>
@@ -295,12 +296,12 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
           onClick={() => setActiveTab('common')}
           className={`px-2 py-0.5 rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
             activeTab === 'common'
-              ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/50 font-bold'
-              : 'bg-white/[0.04] text-zinc-400 hover:text-zinc-200'
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-400 dark:bg-emerald-500/25 dark:text-emerald-300 border dark:border-emerald-500/50 font-bold'
+              : 'bg-zinc-200/70 text-zinc-700 hover:text-zinc-950 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-zinc-200'
           }`}
         >
           <span>Shared</span>
-          <span className="text-[9px] px-1 rounded-full bg-white/[0.06]">
+          <span className="text-[9px] px-1 rounded-full bg-zinc-300/70 dark:bg-white/[0.06]">
             {diffResult.totalCommon}
           </span>
         </button>
@@ -309,12 +310,12 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
           onClick={() => setActiveTab('left')}
           className={`px-2 py-0.5 rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
             activeTab === 'left'
-              ? 'bg-indigo-500/25 text-indigo-300 border border-indigo-500/50 font-bold'
-              : 'bg-white/[0.04] text-zinc-400 hover:text-zinc-200'
+              ? 'bg-indigo-100 text-indigo-800 border-indigo-400 dark:bg-indigo-500/25 dark:text-indigo-300 border dark:border-indigo-500/50 font-bold'
+              : 'bg-zinc-200/70 text-zinc-700 hover:text-zinc-950 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-zinc-200'
           }`}
         >
           <span>A Only</span>
-          <span className="text-[9px] px-1 rounded-full bg-white/[0.06]">
+          <span className="text-[9px] px-1 rounded-full bg-zinc-300/70 dark:bg-white/[0.06]">
             {diffResult.totalLeftOnly}
           </span>
         </button>
@@ -323,12 +324,12 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
           onClick={() => setActiveTab('right')}
           className={`px-2 py-0.5 rounded-full whitespace-nowrap transition-all flex items-center gap-1 ${
             activeTab === 'right'
-              ? 'bg-violet-500/25 text-violet-300 border border-violet-500/50 font-bold'
-              : 'bg-white/[0.04] text-zinc-400 hover:text-zinc-200'
+              ? 'bg-violet-100 text-violet-800 border-violet-400 dark:bg-violet-500/25 dark:text-violet-300 border dark:border-violet-500/50 font-bold'
+              : 'bg-zinc-200/70 text-zinc-700 hover:text-zinc-950 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-zinc-200'
           }`}
         >
           <span>B Only</span>
-          <span className="text-[9px] px-1 rounded-full bg-white/[0.06]">
+          <span className="text-[9px] px-1 rounded-full bg-zinc-300/70 dark:bg-white/[0.06]">
             {diffResult.totalRightOnly}
           </span>
         </button>
@@ -349,9 +350,9 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
         {(activeTab === 'all' || activeTab === 'drift') &&
           filteredData.versionDiffs.length > 0 && (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-amber-400 font-bold">
+              <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-amber-700 dark:text-amber-400 font-bold">
                 <span className="flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3 text-amber-400" />
+                  <AlertTriangle className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                   Version Drift ({filteredData.versionDiffs.length})
                 </span>
                 <span className="text-[9px] text-zinc-500 lowercase">
@@ -363,34 +364,34 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
                 {filteredData.versionDiffs.map((item) => (
                   <div
                     key={`drift-${item.id}`}
-                    className="p-2 rounded-lg bg-amber-500/[0.04] border border-amber-500/25 space-y-1"
+                    className="p-2 rounded-lg bg-amber-50 border-amber-200 dark:bg-amber-500/[0.04] border dark:border-amber-500/25 space-y-1"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
                         <TechIcon id={item.id} name={item.name} className="w-4 h-4 shrink-0" />
-                        <span className="text-xs font-bold text-white">{item.name}</span>
-                        <span className="text-[9px] px-1 rounded bg-white/[0.06] text-zinc-400 uppercase font-mono">
+                        <span className="text-xs font-bold text-zinc-900 dark:text-white">{item.name}</span>
+                        <span className="text-[9px] px-1 rounded bg-zinc-200/70 text-zinc-600 dark:bg-white/[0.06] dark:text-zinc-400 uppercase font-mono">
                           {item.category}
                         </span>
                       </div>
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 border dark:border-amber-500/30 font-bold">
                         Mismatch
                       </span>
                     </div>
 
                     {/* Side-by-Side Version Grid */}
-                    <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono pt-1 border-t border-amber-500/15">
-                      <div className="bg-black/30 p-1 rounded">
+                    <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono pt-1 border-t border-amber-200 dark:border-amber-500/15">
+                      <div className="bg-white/80 dark:bg-black/30 p-1 rounded border border-amber-200/70 dark:border-transparent">
                         <span className="text-zinc-500 block text-[8px] uppercase">
                           {diffResult.leftDomain}
                         </span>
-                        <span className="text-indigo-300 font-bold">v{item.leftVersion}</span>
+                        <span className="text-indigo-700 dark:text-indigo-300 font-bold">v{item.leftVersion}</span>
                       </div>
-                      <div className="bg-black/30 p-1 rounded">
+                      <div className="bg-white/80 dark:bg-black/30 p-1 rounded border border-amber-200/70 dark:border-transparent">
                         <span className="text-zinc-500 block text-[8px] uppercase">
                           {diffResult.rightDomain}
                         </span>
-                        <span className="text-violet-300 font-bold">v{item.rightVersion}</span>
+                        <span className="text-violet-700 dark:text-violet-300 font-bold">v{item.rightVersion}</span>
                       </div>
                     </div>
                   </div>
@@ -402,13 +403,13 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
         {/* SECTION B: Common Technologies (if activeTab is 'all' or 'common') */}
         {(activeTab === 'all' || activeTab === 'common') && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-bold">
               <span>Shared Technologies ({filteredData.common.length})</span>
               <span className="text-[9px] text-zinc-500 lowercase">present in both</span>
             </div>
 
             {filteredData.common.length === 0 ? (
-              <div className="p-3 text-center text-zinc-500 text-[11px] bg-white/[0.015] rounded-lg border border-white/[0.05]">
+              <div className="p-3 text-center text-zinc-500 text-[11px] bg-zinc-50 border-zinc-200 dark:bg-white/[0.015] rounded-lg border dark:border-white/[0.05]">
                 No shared technologies found
               </div>
             ) : (
@@ -416,36 +417,36 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
                 {filteredData.common.map((item) => (
                   <div
                     key={`common-${item.id}`}
-                    className="p-2 rounded-lg bg-white/[0.02] border border-white/[0.06] space-y-1.5"
+                    className="p-2 rounded-lg bg-[var(--ss-bg-card)] border border-[var(--ss-border)] space-y-1.5"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
                         <TechIcon id={item.id} name={item.name} className="w-4 h-4 shrink-0" />
-                        <span className="text-xs font-bold text-white">{item.name}</span>
-                        <span className="text-[8px] px-1 rounded bg-white/[0.05] text-zinc-400 uppercase font-mono">
+                        <span className="text-xs font-bold text-zinc-900 dark:text-white">{item.name}</span>
+                        <span className="text-[8px] px-1 rounded bg-zinc-100 text-zinc-600 dark:bg-white/[0.05] dark:text-zinc-400 uppercase font-mono">
                           {item.category}
                         </span>
                       </div>
 
                       {item.versionChanged ? (
-                        <span className="text-[8px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                        <span className="text-[8px] font-mono px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 border dark:border-amber-500/25">
                           Diff Version
                         </span>
                       ) : (
-                        <span className="text-[8px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <span className="text-[8px] font-mono px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 border dark:border-emerald-500/20">
                           Match
                         </span>
                       )}
                     </div>
 
                     {/* Versions & Scores Row */}
-                    <div className="grid grid-cols-2 gap-1.5 text-[9px] font-mono bg-black/40 p-1.5 rounded border border-white/[0.03]">
+                    <div className="grid grid-cols-2 gap-1.5 text-[9px] font-mono bg-zinc-50 border-zinc-200 dark:bg-black/40 p-1.5 rounded border dark:border-white/[0.03]">
                       <div>
                         <div className="text-zinc-500 text-[8px] truncate">
                           A: {diffResult.leftDomain}
                         </div>
                         <div className="flex items-center justify-between mt-0.5">
-                          <span className="text-zinc-300 font-semibold truncate">
+                          <span className="text-zinc-800 dark:text-zinc-300 font-semibold truncate">
                             {item.leftVersion ? `v${item.leftVersion}` : '— (undetected)'}
                           </span>
                           <span
@@ -459,12 +460,12 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="border-l border-white/[0.08] pl-1.5">
+                      <div className="border-l border-zinc-200 dark:border-white/[0.08] pl-1.5">
                         <div className="text-zinc-500 text-[8px] truncate">
                           B: {diffResult.rightDomain}
                         </div>
                         <div className="flex items-center justify-between mt-0.5">
-                          <span className="text-zinc-300 font-semibold truncate">
+                          <span className="text-zinc-800 dark:text-zinc-300 font-semibold truncate">
                             {item.rightVersion ? `v${item.rightVersion}` : '— (undetected)'}
                           </span>
                           <span
@@ -488,13 +489,13 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
         {/* SECTION C: Unique to Left Scan (if activeTab is 'all' or 'left') */}
         {(activeTab === 'all' || activeTab === 'left') && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-indigo-400 font-bold">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-indigo-700 dark:text-indigo-400 font-bold">
               <span>Unique to {diffResult.leftDomain} ({filteredData.leftOnly.length})</span>
               <span className="text-[9px] text-zinc-500 lowercase">Scan A only</span>
             </div>
 
             {filteredData.leftOnly.length === 0 ? (
-              <div className="p-3 text-center text-zinc-500 text-[11px] bg-white/[0.015] rounded-lg border border-white/[0.05]">
+              <div className="p-3 text-center text-zinc-500 text-[11px] bg-zinc-50 border-zinc-200 dark:bg-white/[0.015] rounded-lg border dark:border-white/[0.05]">
                 No technologies unique to {diffResult.leftDomain}
               </div>
             ) : (
@@ -502,25 +503,25 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
                 {filteredData.leftOnly.map((item) => (
                   <div
                     key={`left-${item.id}`}
-                    className="p-2 rounded-lg bg-indigo-950/15 border border-indigo-500/20 flex items-center justify-between"
+                    className="p-2 rounded-lg bg-indigo-50/60 border-indigo-200 dark:bg-indigo-950/15 border dark:border-indigo-500/20 flex items-center justify-between"
                   >
                     <div className="flex items-center gap-2 min-w-0 pr-2">
                       <TechIcon id={item.id} name={item.name} className="w-5 h-5 shrink-0" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-bold text-white truncate">{item.name}</span>
+                          <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">{item.name}</span>
                           {item.version && (
-                            <span className="text-[8px] px-1 py-0.2 rounded font-mono bg-white/[0.06] text-zinc-300">
+                            <span className="text-[8px] px-1 py-0.2 rounded font-mono bg-zinc-200/70 text-zinc-700 dark:bg-white/[0.06] dark:text-zinc-300">
                               v{item.version}
                             </span>
                           )}
                           {item.detectionType === 'inferred' && (
-                            <span className="text-[8px] px-1 py-0.2 rounded font-mono bg-violet-500/20 text-violet-300">
+                            <span className="text-[8px] px-1 py-0.2 rounded font-mono bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
                               Inferred
                             </span>
                           )}
                         </div>
-                        <span className="text-[9px] text-zinc-400 uppercase font-mono block">
+                        <span className="text-[9px] text-zinc-600 dark:text-zinc-400 uppercase font-mono block">
                           {item.category}
                         </span>
                       </div>
@@ -544,13 +545,13 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
         {/* SECTION D: Unique to Right Scan (if activeTab is 'all' or 'right') */}
         {(activeTab === 'all' || activeTab === 'right') && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-violet-400 font-bold">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-violet-700 dark:text-violet-400 font-bold">
               <span>Unique to {diffResult.rightDomain} ({filteredData.rightOnly.length})</span>
               <span className="text-[9px] text-zinc-500 lowercase">Scan B only</span>
             </div>
 
             {filteredData.rightOnly.length === 0 ? (
-              <div className="p-3 text-center text-zinc-500 text-[11px] bg-white/[0.015] rounded-lg border border-white/[0.05]">
+              <div className="p-3 text-center text-zinc-500 text-[11px] bg-zinc-50 border-zinc-200 dark:bg-white/[0.015] rounded-lg border dark:border-white/[0.05]">
                 No technologies unique to {diffResult.rightDomain}
               </div>
             ) : (
@@ -558,25 +559,25 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
                 {filteredData.rightOnly.map((item) => (
                   <div
                     key={`right-${item.id}`}
-                    className="p-2 rounded-lg bg-violet-950/15 border border-violet-500/20 flex items-center justify-between"
+                    className="p-2 rounded-lg bg-violet-50/60 border-violet-200 dark:bg-violet-950/15 border dark:border-violet-500/20 flex items-center justify-between"
                   >
                     <div className="flex items-center gap-2 min-w-0 pr-2">
                       <TechIcon id={item.id} name={item.name} className="w-5 h-5 shrink-0" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-bold text-white truncate">{item.name}</span>
+                          <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">{item.name}</span>
                           {item.version && (
-                            <span className="text-[8px] px-1 py-0.2 rounded font-mono bg-white/[0.06] text-zinc-300">
+                            <span className="text-[8px] px-1 py-0.2 rounded font-mono bg-zinc-200/70 text-zinc-700 dark:bg-white/[0.06] dark:text-zinc-300">
                               v{item.version}
                             </span>
                           )}
                           {item.detectionType === 'inferred' && (
-                            <span className="text-[8px] px-1 py-0.2 rounded font-mono bg-violet-500/20 text-violet-300">
+                            <span className="text-[8px] px-1 py-0.2 rounded font-mono bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
                               Inferred
                             </span>
                           )}
                         </div>
-                        <span className="text-[9px] text-zinc-400 uppercase font-mono block">
+                        <span className="text-[9px] text-zinc-600 dark:text-zinc-400 uppercase font-mono block">
                           {item.category}
                         </span>
                       </div>
@@ -599,7 +600,7 @@ export const StackComparisonModal: React.FC<StackComparisonModalProps> = ({
       </div>
 
       {/* 6. Bottom Status Footer */}
-      <div className="px-3 py-1.5 bg-black/60 border-t border-white/[0.06] flex items-center justify-between text-[9px] text-zinc-400 font-mono shrink-0">
+      <div className="px-3 py-1.5 bg-[var(--ss-bg-secondary)] border-t border-[var(--ss-border)] flex items-center justify-between text-[9px] text-zinc-500 dark:text-zinc-400 font-mono shrink-0">
         <span>Deterministic $O(N)$ canonical diff</span>
         <span>Zero cloud dependencies</span>
       </div>

@@ -1,0 +1,5 @@
+# SiteStack Public Web Platform — Crawling Rules
+User-agent: *
+Allow: /
+
+Sitemap: https://sitestack.dev/sitemap.xml

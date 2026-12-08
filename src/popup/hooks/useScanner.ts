@@ -6,6 +6,7 @@ import {
   ScanError,
   validateScannableUrl,
 } from '../../shared/messages';
+import { getExtensionApi, sendExtensionMessage } from '../../shared/browser-api';
 import { normalizeScanUrl } from '../../shared/url';
 
 export interface UseScannerReturn {
@@ -40,8 +41,10 @@ export function useScanner(): UseScannerReturn {
     setIsLoading(true);
     setError(null);
 
+    const extApi = getExtensionApi();
+
     // Development Environment Fallback (when previewed directly in a browser tab)
-    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+    if (!extApi?.runtime?.sendMessage || !extApi?.tabs?.query) {
       setTimeout(() => {
         setIsLoading(false);
         setActiveDomain('example.com');
@@ -52,7 +55,7 @@ export function useScanner(): UseScannerReturn {
     }
 
     try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const [tab] = await extApi.tabs.query({ active: true, currentWindow: true });
       if (!tab || typeof tab.id !== 'number') {
         activeTabIdRef.current = null;
         setResult(null);
@@ -68,6 +71,7 @@ export function useScanner(): UseScannerReturn {
 
       activeTabIdRef.current = tab.id;
       const rawUrl = tab.url || tab.pendingUrl || '';
+      const safeUrl = normalizeScanUrl(rawUrl) || rawUrl.split('#')[0].split('?')[0];
 
       // Check for restricted / unsupported browser pages
       const urlValidation = validateScannableUrl(rawUrl);
@@ -76,13 +80,13 @@ export function useScanner(): UseScannerReturn {
         setIsScanned(false);
         setIsCached(false);
         setIsLoading(false);
-        setActiveUrl(rawUrl);
+        setActiveUrl(safeUrl);
         if (rawUrl) {
           try {
             const parsed = new URL(rawUrl);
-            setActiveDomain(parsed.hostname || rawUrl);
+            setActiveDomain(parsed.hostname || safeUrl);
           } catch {
-            setActiveDomain(rawUrl);
+            setActiveDomain(safeUrl);
           }
         } else {
           setActiveDomain('Browser Page');
@@ -91,34 +95,28 @@ export function useScanner(): UseScannerReturn {
         setError({
           code: urlValidation.code || 'RESTRICTED_URL',
           message: urlValidation.message || 'Browser internal and system pages cannot be analyzed. SiteStack inspects regular websites (HTTP/HTTPS), not browser-internal pages.',
-          url: rawUrl,
+          url: safeUrl,
         });
         return;
       }
 
-      setActiveUrl(rawUrl);
+      setActiveUrl(safeUrl);
       try {
-        const parsed = new URL(rawUrl);
+        const parsed = new URL(safeUrl);
         setActiveDomain(parsed.hostname);
       } catch {
-        setActiveDomain(rawUrl);
+        setActiveDomain(safeUrl);
       }
 
       const message: ExtensionRequestMessage = {
         type: 'MSG_GET_TAB_STATUS',
         tabId: tab.id,
-        url: rawUrl,
+        url: safeUrl,
       };
 
-      chrome.runtime.sendMessage(message, (response: ExtensionResponseMessage) => {
+      try {
+        const response = await sendExtensionMessage<ExtensionRequestMessage, ExtensionResponseMessage>(message);
         setIsLoading(false);
-        if (chrome.runtime.lastError) {
-          setError({
-            code: 'INJECTION_FAILED',
-            message: chrome.runtime.lastError.message || 'Service worker connection failed.',
-          });
-          return;
-        }
 
         if (!response) {
           setError({
@@ -143,7 +141,13 @@ export function useScanner(): UseScannerReturn {
           setError(response.error);
           setIsScanned(false);
         }
-      });
+      } catch (msgErr) {
+        setIsLoading(false);
+        setError({
+          code: 'INJECTION_FAILED',
+          message: msgErr instanceof Error ? msgErr.message : 'Service worker connection failed.',
+        });
+      }
     } catch (err) {
       setIsLoading(false);
       setError({
@@ -160,8 +164,10 @@ export function useScanner(): UseScannerReturn {
     setIsLoading(true);
     setError(null);
 
+    const extApi = getExtensionApi();
+
     // Development Environment Fallback
-    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+    if (!extApi?.runtime?.sendMessage || !extApi?.tabs?.query) {
       setTimeout(() => {
         setIsLoading(false);
         setActiveDomain('example.com');
@@ -172,7 +178,7 @@ export function useScanner(): UseScannerReturn {
     }
 
     try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const [tab] = await extApi.tabs.query({ active: true, currentWindow: true });
       if (!tab || typeof tab.id !== 'number') {
         activeTabIdRef.current = null;
         setResult(null);
@@ -188,6 +194,7 @@ export function useScanner(): UseScannerReturn {
 
       activeTabIdRef.current = tab.id;
       const rawUrl = tab.url || tab.pendingUrl || '';
+      const safeUrl = normalizeScanUrl(rawUrl) || rawUrl.split('#')[0].split('?')[0];
 
       // Check for restricted / unsupported browser pages
       const urlValidation = validateScannableUrl(rawUrl);
@@ -196,13 +203,13 @@ export function useScanner(): UseScannerReturn {
         setIsScanned(false);
         setIsCached(false);
         setIsLoading(false);
-        setActiveUrl(rawUrl);
+        setActiveUrl(safeUrl);
         if (rawUrl) {
           try {
             const parsed = new URL(rawUrl);
-            setActiveDomain(parsed.hostname || rawUrl);
+            setActiveDomain(parsed.hostname || safeUrl);
           } catch {
-            setActiveDomain(rawUrl);
+            setActiveDomain(safeUrl);
           }
         } else {
           setActiveDomain('Browser Page');
@@ -211,17 +218,17 @@ export function useScanner(): UseScannerReturn {
         setError({
           code: urlValidation.code || 'RESTRICTED_URL',
           message: urlValidation.message || 'Browser internal and system pages cannot be analyzed. SiteStack inspects regular websites (HTTP/HTTPS), not browser-internal pages.',
-          url: rawUrl,
+          url: safeUrl,
         });
         return;
       }
 
-      setActiveUrl(rawUrl);
+      setActiveUrl(safeUrl);
       try {
-        const parsed = new URL(rawUrl);
+        const parsed = new URL(safeUrl);
         setActiveDomain(parsed.hostname);
       } catch {
-        setActiveDomain(rawUrl);
+        setActiveDomain(safeUrl);
       }
 
       const requestId = ++latestRequestIdRef.current;
@@ -229,24 +236,19 @@ export function useScanner(): UseScannerReturn {
       const message: ExtensionRequestMessage = {
         type: 'MSG_START_SCAN',
         tabId: tab.id,
-        url: rawUrl,
+        url: safeUrl,
         forceFresh,
       };
 
-      chrome.runtime.sendMessage(message, async (response: ExtensionResponseMessage) => {
+      try {
+        const response = await sendExtensionMessage<ExtensionRequestMessage, ExtensionResponseMessage>(message);
+
         // D4 Guard 1: Verify response belongs to the latest scan request
         if (requestId !== latestRequestIdRef.current) {
           return;
         }
 
         setIsLoading(false);
-        if (chrome.runtime.lastError) {
-          setError({
-            code: 'INJECTION_FAILED',
-            message: chrome.runtime.lastError.message || 'Service worker connection failed.',
-          });
-          return;
-        }
 
         if (!response) {
           setError({
@@ -259,7 +261,7 @@ export function useScanner(): UseScannerReturn {
         if (response.type === 'MSG_SCAN_SUCCESS') {
           // D4 Guard 2: Verify active tab ID and URL still match the scanned result
           try {
-            const [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+            const [currentTab] = await extApi.tabs.query({ active: true, currentWindow: true });
             if (
               !currentTab ||
               currentTab.id !== tab.id ||
@@ -284,7 +286,16 @@ export function useScanner(): UseScannerReturn {
         } else if (response.type === 'MSG_SCAN_ERROR') {
           setError(response.error);
         }
-      });
+      } catch (msgErr) {
+        if (requestId !== latestRequestIdRef.current) {
+          return;
+        }
+        setIsLoading(false);
+        setError({
+          code: 'INJECTION_FAILED',
+          message: msgErr instanceof Error ? msgErr.message : 'Service worker connection failed.',
+        });
+      }
     } catch (err) {
       setIsLoading(false);
       setError({
@@ -307,7 +318,8 @@ export function useScanner(): UseScannerReturn {
 
   // Stay synchronized if the inspected tab changes SPA route, reloads, or switches while popup is mounted
   useEffect(() => {
-    if (typeof chrome === 'undefined' || !chrome.tabs) return;
+    const extApi = getExtensionApi();
+    if (!extApi?.tabs) return;
 
     const handleTabUpdated = (
       tabId: number,
@@ -329,12 +341,12 @@ export function useScanner(): UseScannerReturn {
       checkTabStatus();
     };
 
-    chrome.tabs.onUpdated?.addListener?.(handleTabUpdated);
-    chrome.tabs.onActivated?.addListener?.(handleTabActivated);
+    extApi.tabs.onUpdated?.addListener?.(handleTabUpdated);
+    extApi.tabs.onActivated?.addListener?.(handleTabActivated);
 
     return () => {
-      chrome.tabs.onUpdated?.removeListener?.(handleTabUpdated);
-      chrome.tabs.onActivated?.removeListener?.(handleTabActivated);
+      extApi.tabs.onUpdated?.removeListener?.(handleTabUpdated);
+      extApi.tabs.onActivated?.removeListener?.(handleTabActivated);
     };
   }, [checkTabStatus]);
 
